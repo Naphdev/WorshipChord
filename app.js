@@ -70,6 +70,9 @@ let pendingBackupTarget = { type: 'personal', groupId: null };
 const READER_PREFS_KEY = 'worshipchord.readerPreferences.v1';
 const VIEW_STATE_KEY = 'worshipchord.viewState.v1';
 let songOrderRevision = 0;
+let personalOrderSaveQueue = Promise.resolve();
+let todaySetlistSaveQueue = Promise.resolve();
+let todaySetlistMutationVersion = 0;
 let syncInProgress = false;
 let reconnectInProgress = false;
 let pendingSyncConflict = null;
@@ -79,6 +82,9 @@ let sharedSongs = [];
 let sharedSongsGroupId = null;
 let activeSetSongs = [];
 let activeWeeklySet = null;
+let groupOrderDrainPromise = null;
+const pendingGroupOrderWrites = new Map();
+const inFlightGroupOrderWrites = new Map();
 let activeMainTab = 'today';
 let searchScope = 'all';
 let searchRequestToken = 0;
@@ -880,6 +886,18 @@ async function api(path, options = {}) {
   }
 }
 
+function savePersonalSongOrder(songIds) {
+  const request = personalOrderSaveQueue.then(async () => {
+    if (offlineMode || !navigator.onLine) return { offline: true };
+    lastPersonalMutationAt = Date.now();
+    const result = await api('/api/library/order', { method: 'PATCH', body: JSON.stringify({ songIds, expectedRevision: songOrderRevision }) });
+    songOrderRevision = result.songOrderRevision;
+    return result;
+  });
+  personalOrderSaveQueue = request.then(() => undefined, () => undefined);
+  return request;
+}
+
 function sendRealtime(message) {
   if (realtimeSocket?.readyState === 1) realtimeSocket.send(JSON.stringify(message));
 }
@@ -1471,6 +1489,7 @@ function connectRealtime() {
       try { await loadGroups(); } catch { /* Keep the current local songbook usable. */ }
     }
     if (message.type === 'group.changed' && message.groupId === activeGroup?.id) {
+      if (message.change === 'setlist_order' && message.updatedBy === authUser?.id) return;
       if (message.change === 'group_deleted') {
         if (!$('readerView').hidden && ['group', 'groupLibrary'].includes(readerContext)) showView('library');
         activeGroup = null; sharedSongs = []; sharedSongsGroupId = null;
@@ -2012,10 +2031,77 @@ async function moveSharedSong(songId, delta) {
   const target = index + delta;
   if (index < 0 || target < 0 || target >= ids.length) return;
   [ids[index], ids[target]] = [ids[target], ids[index]];
-  try {
-    await api(`/api/groups/${encodeURIComponent(activeGroup.id)}/setlist`, { method: 'PATCH', body: JSON.stringify({ songIds: ids, setId: activeWeeklySet?.id }) });
-    await loadActiveGroup();
-  } catch (error) { notify(error.message); }
+  await persistGroupSongOrder(ids);
+}
+
+function applyActiveGroupSongOrder(groupId, setId, ids, group = activeGroup) {
+  if (!group || activeGroup?.id !== groupId || activeWeeklySet?.id !== setId) return;
+  const songsById = new Map(activeSetSongs.map((song) => [song.id, song]));
+  activeSetSongs = ids.map((id) => songsById.get(id)).filter(Boolean);
+  if (group) activeGroup = group;
+  const selectedSet = activeGroup.weeklySets?.find((set) => set.id === setId) || activeWeeklySet;
+  activeWeeklySet = { ...selectedSet, songIds: [...ids] };
+  activeGroup = {
+    ...activeGroup,
+    weeklySets: (activeGroup.weeklySets || []).map((set) => set.id === setId ? { ...set, songIds: [...ids] } : set),
+    ...(activeGroup.activeSetId === setId ? { songIds: [...ids] } : {})
+  };
+  renderGroupPanel();
+  saveGroupSnapshot({ id: activeGroup.id, group: activeGroup, songs: sharedSongs, activeSet: activeWeeklySet, setSongs: activeSetSongs, savedAt: Date.now() }).catch(() => {});
+}
+
+async function drainGroupOrderWrites() {
+  if (groupOrderDrainPromise) return groupOrderDrainPromise;
+  groupOrderDrainPromise = (async () => {
+    while (pendingGroupOrderWrites.size) {
+      const [key, item] = pendingGroupOrderWrites.entries().next().value;
+      pendingGroupOrderWrites.delete(key);
+      inFlightGroupOrderWrites.set(key, item);
+      try {
+        const result = await api(`/api/groups/${encodeURIComponent(item.groupId)}/setlist`, {
+          method: 'PATCH',
+          body: JSON.stringify({ songIds: item.songIds, setId: item.setId, orderOnly: true })
+        });
+        inFlightGroupOrderWrites.delete(key);
+        const newer = pendingGroupOrderWrites.get(key);
+        if (newer) newer.rollbackIds = [...item.songIds];
+        if (activeGroup?.id === item.groupId && activeWeeklySet?.id === item.setId) {
+          const serverOrder = newer?.songIds || item.songIds;
+          applyActiveGroupSongOrder(item.groupId, item.setId, serverOrder, result.group);
+        }
+      } catch (error) {
+        inFlightGroupOrderWrites.delete(key);
+        pendingGroupOrderWrites.delete(key);
+        if (activeGroup?.id === item.groupId && activeWeeklySet?.id === item.setId) {
+          if (offlineMode || !navigator.onLine) applyActiveGroupSongOrder(item.groupId, item.setId, item.rollbackIds);
+          else {
+            try { await loadActiveGroup(); }
+            catch { applyActiveGroupSongOrder(item.groupId, item.setId, item.rollbackIds); }
+          }
+        }
+        notify(error.message || 'บันทึกลำดับเพลงกลุ่มไม่สำเร็จ');
+      }
+    }
+  })().finally(() => {
+    groupOrderDrainPromise = null;
+    if (pendingGroupOrderWrites.size) void drainGroupOrderWrites();
+  });
+  return groupOrderDrainPromise;
+}
+
+function persistGroupSongOrder(ids) {
+  if (!activeGroup || !activeWeeklySet || !canEditActiveGroup() || offlineMode) return;
+  const groupId = activeGroup.id;
+  const setId = activeWeeklySet.id;
+  const key = `${groupId}:${setId}`;
+  const currentPending = pendingGroupOrderWrites.get(key);
+  const currentFlight = inFlightGroupOrderWrites.get(key);
+  const rollbackIds = currentPending?.rollbackIds || currentFlight?.rollbackIds || activeSetSongs.map((song) => song.id);
+  const songsById = new Map(activeSetSongs.map((song) => [song.id, song]));
+  if (ids.length !== activeSetSongs.length || ids.some((id) => !songsById.has(id))) return;
+  pendingGroupOrderWrites.set(key, { groupId, setId, songIds: [...ids], rollbackIds: [...rollbackIds] });
+  applyActiveGroupSongOrder(groupId, setId, ids);
+  return drainGroupOrderWrites();
 }
 
 async function removeSharedSong(songId) {
@@ -2673,29 +2759,38 @@ async function moveSong(id, delta) {
   if (!authUser) return;
   const previous = songs.map((song) => ({ ...song }));
   const previousIds = previous.map((song) => song.id);
+  const previousOrder = new Map(previous.map((song, order) => [song.id, order]));
   const index = songs.findIndex((song) => song.id === id);
   const next = index + delta;
   if (index < 0 || next < 0 || next >= songs.length) return;
   [songs[index], songs[next]] = [songs[next], songs[index]];
   songs.forEach((song, order) => { song.order = order; });
+  const changedSongs = songs.filter((song, order) => previousOrder.get(song.id) !== order);
+  renderSongRows();
   if (offlineMode || !navigator.onLine) {
     offlineMode = true;
     await queueOfflineOrder(songs.map((song) => song.id), previousIds, songOrderRevision);
-    await Promise.all(songs.map(saveToDb));
+    await Promise.all(changedSongs.map(saveToDb));
     setConnectivityBanner(`ออฟไลน์ · แก้ไขในเครื่องได้ · ${(await getSyncQueue()).length} รายการรอซิงก์`);
-    renderGroupPanel(); renderSongRows();
+    renderGroupPanel();
     return;
   }
   try {
-    lastPersonalMutationAt = Date.now();
-    const result = await api('/api/library/order', { method: 'PATCH', body: JSON.stringify({ songIds: songs.map((song) => song.id), expectedRevision: songOrderRevision }) });
-    songOrderRevision = result.songOrderRevision;
-    await Promise.all(songs.map(saveToDb));
+    const result = await savePersonalSongOrder(songs.map((song) => song.id));
+    if (result.offline) {
+      offlineMode = true;
+      await queueOfflineOrder(songs.map((song) => song.id), previousIds, songOrderRevision);
+      await Promise.all(changedSongs.map(saveToDb));
+      setConnectivityBanner(`ออฟไลน์ · แก้ไขในเครื่องได้ · ${(await getSyncQueue()).length} รายการรอซิงก์`);
+      renderGroupPanel();
+      return;
+    }
+    await Promise.all(changedSongs.map(saveToDb));
   } catch (error) {
     if (isTransientApiError(error) || error.status === 409) {
       offlineMode = isTransientApiError(error);
       await queueOfflineOrder(songs.map((song) => song.id), previousIds, songOrderRevision);
-      await Promise.all(songs.map(saveToDb));
+      await Promise.all(changedSongs.map(saveToDb));
       if (error.status === 409) {
         let library = { songs: previous, todaySetlist, songOrderRevision };
         try { library = await api('/api/library'); } catch { /* Keep the last cached snapshot. */ }
@@ -2714,6 +2809,7 @@ async function reorderLibrarySong(songId, targetId, after = false) {
   if (targetId === songId) return;
   const previous = [...songs];
   const previousIds = previous.map((song) => song.id);
+  const previousOrder = new Map(previous.map((item, order) => [item.id, order]));
   const ordered = [...songs];
   const from = ordered.findIndex((song) => song.id === songId);
   if (from < 0) return;
@@ -2723,24 +2819,32 @@ async function reorderLibrarySong(songId, targetId, after = false) {
   if (after && targetId) to += 1;
   ordered.splice(Math.min(to, ordered.length), 0, song);
   songs = ordered.map((item, order) => ({ ...item, order }));
+  const changedSongs = songs.filter((item, order) => previousOrder.get(item.id) !== order);
+  renderSongRows();
   if (offlineMode || !navigator.onLine) {
     offlineMode = true;
     await queueOfflineOrder(songs.map((item) => item.id), previousIds, songOrderRevision);
-    await Promise.all(songs.map(saveToDb));
+    await Promise.all(changedSongs.map(saveToDb));
     setConnectivityBanner(`ออฟไลน์ · แก้ไขในเครื่องได้ · ${(await getSyncQueue()).length} รายการรอซิงก์`);
-    renderGroupPanel(); renderSongRows();
+    renderGroupPanel();
     return;
   }
   try {
-    lastPersonalMutationAt = Date.now();
-    const result = await api('/api/library/order', { method: 'PATCH', body: JSON.stringify({ songIds: songs.map((item) => item.id), expectedRevision: songOrderRevision }) });
-    songOrderRevision = result.songOrderRevision;
-    await Promise.all(songs.map(saveToDb));
+    const result = await savePersonalSongOrder(songs.map((item) => item.id));
+    if (result.offline) {
+      offlineMode = true;
+      await queueOfflineOrder(songs.map((item) => item.id), previousIds, songOrderRevision);
+      await Promise.all(changedSongs.map(saveToDb));
+      setConnectivityBanner(`ออฟไลน์ · แก้ไขในเครื่องได้ · ${(await getSyncQueue()).length} รายการรอซิงก์`);
+      renderGroupPanel();
+      return;
+    }
+    await Promise.all(changedSongs.map(saveToDb));
   } catch (error) {
     if (isTransientApiError(error) || error.status === 409) {
       offlineMode = isTransientApiError(error);
       await queueOfflineOrder(songs.map((item) => item.id), previousIds, songOrderRevision);
-      await Promise.all(songs.map(saveToDb));
+      await Promise.all(changedSongs.map(saveToDb));
       if (error.status === 409) {
         let library = { songs: previous, todaySetlist, songOrderRevision };
         try { library = await api('/api/library'); } catch { /* Keep the last cached snapshot. */ }
@@ -2754,11 +2858,13 @@ async function reorderLibrarySong(songId, targetId, after = false) {
   renderSongRows();
 }
 
-async function persistTodaySetlist(songIds) {
+async function persistTodaySetlist(songIds, { orderOnly = false } = {}) {
   if (!authUser) return;
   const previous = { ...todaySetlist };
+  const mutationVersion = ++todaySetlistMutationVersion;
   const desired = { ...todaySetlist, songIds: [...songIds] };
   todaySetlist = desired;
+  renderGroupPanel(); renderSongRows();
   if (offlineMode || !navigator.onLine) {
     offlineMode = true;
     await queueOfflineSetlist(songIds, previous);
@@ -2767,13 +2873,28 @@ async function persistTodaySetlist(songIds) {
     return;
   }
   try {
-    lastPersonalMutationAt = Date.now();
-    const result = await api('/api/library/setlist', { method: 'PATCH', body: JSON.stringify({ songIds, expectedRevision: previous.revision || 0 }) });
-    todaySetlist = result.todaySetlist;
-    await saveSetlist(todaySetlist);
+    const request = todaySetlistSaveQueue.then(async () => {
+      if (offlineMode || !navigator.onLine) return { offline: true };
+      lastPersonalMutationAt = Date.now();
+      const result = await api('/api/library/setlist', { method: 'PATCH', body: JSON.stringify({ songIds, expectedRevision: todaySetlist.revision || 0, ...(orderOnly ? { orderOnly: true } : {}) }) });
+      todaySetlist = mutationVersion === todaySetlistMutationVersion
+        ? result.todaySetlist
+        : { ...todaySetlist, revision: result.todaySetlist.revision, updatedAt: result.todaySetlist.updatedAt };
+      await saveSetlist(todaySetlist);
+      return result;
+    });
+    todaySetlistSaveQueue = request.then(() => undefined, () => undefined);
+    const result = await request;
+    if (result.offline) {
+      offlineMode = true;
+      await queueOfflineSetlist(songIds, previous);
+      setConnectivityBanner(`ออฟไลน์ · แก้ไขในเครื่องได้ · ${(await getSyncQueue()).length} รายการรอซิงก์`);
+      renderGroupPanel(); renderSongRows();
+      return;
+    }
   } catch (error) {
     if (error.status === 409 && error.payload?.duplicateSongId) {
-      todaySetlist = previous;
+      if (mutationVersion === todaySetlistMutationVersion) todaySetlist = previous;
       notify(error.message || 'มีเพลงชื่อและศิลปินนี้อยู่ในเพลงวันนี้แล้ว');
       renderGroupPanel();
       renderSongRows();
@@ -2810,7 +2931,7 @@ async function persistTodaySetlist(songIds) {
         }
       } catch (retryError) {
         if (retryError.status === 409 && retryError.payload?.duplicateSongId) {
-          todaySetlist = previous;
+          if (mutationVersion === todaySetlistMutationVersion) todaySetlist = previous;
           notify(retryError.message || 'มีเพลงชื่อและศิลปินนี้อยู่ในเพลงวันนี้แล้ว');
           renderGroupPanel();
           renderSongRows();
@@ -2829,7 +2950,10 @@ async function persistTodaySetlist(songIds) {
         await saveSyncConflict(item, mergeConflictResponse(item, error, library));
         notify('เพลงวันนี้เปลี่ยนจากอุปกรณ์อื่น เลือกฉบับที่จะเก็บ');
       } else setConnectivityBanner(`ออฟไลน์ · แก้ไขในเครื่องได้ · ${(await getSyncQueue()).length} รายการรอซิงก์`);
-    } else { todaySetlist = previous; notify(error.message); }
+    } else {
+      if (mutationVersion === todaySetlistMutationVersion) todaySetlist = previous;
+      notify(error.message);
+    }
   }
   if (offlineMode) renderGroupPanel();
   renderSongRows();
@@ -2894,7 +3018,7 @@ async function reorderTodaySong(songId, targetId = null, after = false) {
   if (to < 0) to = ids.length;
   if (after && targetId) to += 1;
   ids.splice(Math.min(to, ids.length), 0, movingId);
-  await persistTodaySetlist(ids);
+  await persistTodaySetlist(ids, { orderOnly: true });
 }
 
 async function moveTodaySong(songId, delta) {
@@ -2903,7 +3027,7 @@ async function moveTodaySong(songId, delta) {
   const target = index + delta;
   if (index < 0 || target < 0 || target >= ids.length) return;
   [ids[index], ids[target]] = [ids[target], ids[index]];
-  await persistTodaySetlist(ids);
+  await persistTodaySetlist(ids, { orderOnly: true });
 }
 
 async function removeSongFromToday(songId) {
@@ -3601,10 +3725,7 @@ function bindEvents() {
       if (index < 0) index = ids.length;
       if (rect && event.clientY > rect.top + rect.height / 2) index += 1;
       ids.splice(Math.min(index, ids.length), 0, songId);
-      try {
-        await api(`/api/groups/${encodeURIComponent(activeGroup.id)}/setlist`, { method: 'PATCH', body: JSON.stringify({ songIds: ids, setId: activeWeeklySet?.id }) });
-        await loadActiveGroup();
-      } catch (error) { notify(error.message); }
+      await persistGroupSongOrder(ids);
     }
     clearDropMarkers();
   });

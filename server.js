@@ -537,9 +537,10 @@ async function handleApi(req, res, url) {
     if (!Array.isArray(body.songIds) || body.songIds.length > 500 || new Set(body.songIds.map(String)).size !== body.songIds.length) throw new HttpError(400, 'Invalid song order.');
     const ids = body.songIds.map((id) => { if (!ObjectId.isValid(id)) throw new HttpError(400, 'Invalid song id.'); return new ObjectId(id); });
     const collection = database.collection('personalSongs');
-    const owned = ids.length ? await collection.countDocuments({ ownerId: user._id, _id: { $in: ids } }) : 0;
-    const total = await collection.countDocuments({ ownerId: user._id });
-    if (owned !== ids.length) throw new HttpError(400, 'Song order contains a song outside this account.');
+    const currentSongs = await collection.find({ ownerId: user._id }, { projection: { order: 1 } }).toArray();
+    const currentOrder = new Map(currentSongs.map((song) => [song._id.toString(), Number(song.order)]));
+    if (ids.some((id) => !currentOrder.has(id.toString()))) throw new HttpError(400, 'Song order contains a song outside this account.');
+    const total = currentSongs.length;
     const revision = Number(user.songOrderRevision || 0);
     if (ids.length !== total) {
       const latest = await readUserLibrary(user);
@@ -557,7 +558,8 @@ async function handleApi(req, res, url) {
       const latest = await readUserLibrary(await database.collection('users').findOne({ _id: user._id }));
       throw new HttpError(409, 'ลำดับเพลงเปลี่ยนจากอุปกรณ์อื่นแล้ว เลือกว่าจะใช้ลำดับใด', { songOrderRevision: latest.songOrderRevision, songIds: latest.songs.map((song) => song.id) });
     }
-    if (ids.length) await collection.bulkWrite(ids.map((_id, order) => ({ updateOne: { filter: { _id, ownerId: user._id }, update: { $set: { order, updatedAt: new Date() } } } })));
+    const changedOrders = ids.flatMap((_id, order) => currentOrder.get(_id.toString()) === order ? [] : [{ updateOne: { filter: { _id, ownerId: user._id }, update: { $set: { order, updatedAt: new Date() } } } }]);
+    if (changedOrders.length) await collection.bulkWrite(changedOrders);
     notifyUser(user._id, { type: 'library.changed' });
     return json(res, 200, { ok: true, songOrderRevision: revision + 1 });
   }
@@ -565,8 +567,6 @@ async function handleApi(req, res, url) {
     const body = await readJson(req);
     if (!Array.isArray(body.songIds) || body.songIds.length > 500 || new Set(body.songIds.map(String)).size !== body.songIds.length) throw new HttpError(400, 'Invalid setlist.');
     const ids = body.songIds.map((id) => { if (!ObjectId.isValid(id)) throw new HttpError(400, 'Invalid song id.'); return new ObjectId(id); });
-    const owned = ids.length ? await database.collection('personalSongs').countDocuments({ ownerId: user._id, _id: { $in: ids } }) : 0;
-    if (owned !== ids.length) throw new HttpError(400, 'Setlist contains a song outside this account.');
     const collection = database.collection('personalSetlists');
     const existing = await collection.findOne({ ownerId: user._id, id: 'today' });
     const revision = Number(existing?.revision || 0);
@@ -577,24 +577,34 @@ async function handleApi(req, res, url) {
     }
     const currentIds = existing?.songIds || [];
     const currentIdSet = new Set(currentIds.map((id) => id.toString()));
-    const currentSongs = currentIds.length ? await database.collection('personalSongs').find({ ownerId: user._id, _id: { $in: currentIds } }, { projection: { title: 1, artist: 1 } }).toArray() : [];
-    const existingCounts = new Map();
-    for (const song of currentSongs) {
-      const key = duplicateSongKey(song.title, song.artist);
-      existingCounts.set(key, (existingCounts.get(key) || 0) + 1);
-    }
-    const selectedSongs = ids.length ? await database.collection('personalSongs').find({ ownerId: user._id, _id: { $in: ids } }, { projection: { title: 1, artist: 1 } }).toArray() : [];
-    const selectedById = new Map(selectedSongs.map((song) => [song._id.toString(), song]));
-    const selectedCounts = new Map();
-    for (const id of ids) {
-      const song = selectedById.get(id.toString());
-      const key = duplicateSongKey(song?.title, song?.artist);
-      const count = (selectedCounts.get(key) || 0) + 1;
-      selectedCounts.set(key, count);
-      const isNewToToday = !currentIdSet.has(id.toString());
-      const existingCount = existingCounts.get(key) || 0;
-      if (count > 1 && (count > existingCount || isNewToToday)) {
-        throw new HttpError(409, `เพลง “${song?.title || 'เพลงไม่มีชื่อ'}” ของศิลปินคนนี้มีอยู่ในเพลงวันนี้แล้ว`, { duplicateSongId: song?._id.toString(), duplicateTitle: song?.title || 'เพลงไม่มีชื่อ' });
+    if (body.orderOnly === true) {
+      if (ids.length !== currentIds.length || ids.some((id) => !currentIdSet.has(id.toString()))) {
+        throw new HttpError(409, 'เพลงวันนี้เปลี่ยนจากอุปกรณ์อื่นแล้ว เลือกว่าจะใช้ลำดับใด', {
+          todaySetlist: { id: 'today', name: existing?.name || 'เพลงวันนี้', songIds: currentIds.map((id) => id.toString()), revision }
+        });
+      }
+    } else {
+      const owned = ids.length ? await database.collection('personalSongs').countDocuments({ ownerId: user._id, _id: { $in: ids } }) : 0;
+      if (owned !== ids.length) throw new HttpError(400, 'Setlist contains a song outside this account.');
+      const currentSongs = currentIds.length ? await database.collection('personalSongs').find({ ownerId: user._id, _id: { $in: currentIds } }, { projection: { title: 1, artist: 1 } }).toArray() : [];
+      const existingCounts = new Map();
+      for (const song of currentSongs) {
+        const key = duplicateSongKey(song.title, song.artist);
+        existingCounts.set(key, (existingCounts.get(key) || 0) + 1);
+      }
+      const selectedSongs = ids.length ? await database.collection('personalSongs').find({ ownerId: user._id, _id: { $in: ids } }, { projection: { title: 1, artist: 1 } }).toArray() : [];
+      const selectedById = new Map(selectedSongs.map((song) => [song._id.toString(), song]));
+      const selectedCounts = new Map();
+      for (const id of ids) {
+        const song = selectedById.get(id.toString());
+        const key = duplicateSongKey(song?.title, song?.artist);
+        const count = (selectedCounts.get(key) || 0) + 1;
+        selectedCounts.set(key, count);
+        const isNewToToday = !currentIdSet.has(id.toString());
+        const existingCount = existingCounts.get(key) || 0;
+        if (count > 1 && (count > existingCount || isNewToToday)) {
+          throw new HttpError(409, `เพลง “${song?.title || 'เพลงไม่มีชื่อ'}” ของศิลปินคนนี้มีอยู่ในเพลงวันนี้แล้ว`, { duplicateSongId: song?._id.toString(), duplicateTitle: song?.title || 'เพลงไม่มีชื่อ' });
+        }
       }
     }
     const setlist = { ownerId: user._id, id: 'today', name: 'เพลงวันนี้', songIds: ids, revision: revision + 1, updatedAt: new Date() };
@@ -974,38 +984,51 @@ async function handleApi(req, res, url) {
       const selected = sets.find((set) => set.id === setId && !set.deletedAt);
       if (!selected) throw new HttpError(404, 'ไม่พบชุดเพลงสัปดาห์นี้');
       const existingSnapshots = selected.songSnapshots || {};
-      const existingSetIds = new Set((selected.songIds || []).map(String));
-      const snapshotsById = {};
-      for (const set of sets) Object.assign(snapshotsById, set.songSnapshots || {});
-      Object.assign(snapshotsById, existingSnapshots);
-      const rawIds = [...new Set(body.songIds.map((id) => String(id)))];
-      const ids = rawIds.map((id) => {
-        if (/^[a-f\d]{24}$/i.test(id)) return new ObjectId(id);
-        if (existingSetIds.has(id) && snapshotsById[id]) return id;
-        throw new HttpError(400, 'Invalid song id.');
-      });
-      const uniqueIds = [...new Map(ids.map((id) => [id.toString(), id])).values()];
-      const objectIds = uniqueIds.filter((id) => id instanceof ObjectId);
-      const catalogSongs = objectIds.length
-        ? await database.collection('groupSongs').find({ groupId: group._id, _id: { $in: objectIds } }).toArray()
-        : [];
-      const catalogIds = new Set(catalogSongs.map((song) => song._id.toString()));
-      // Existing set entries can remain readable from snapshots after removal from the shared library.
-      const outsideGroup = uniqueIds.find((id) => !catalogIds.has(id.toString()) && !(existingSetIds.has(id.toString()) && snapshotsById[id.toString()]));
-      if (outsideGroup) throw new HttpError(400, 'Setlist contains a song outside this group.');
-      const songSnapshots = Object.fromEntries(uniqueIds.map((id) => {
-        const idString = id.toString();
-        const snapshot = existingSnapshots[idString] || (existingSetIds.has(idString) ? snapshotsById[idString] : null);
-        const song = catalogSongs.find((item) => item._id.toString() === idString);
-        return [idString, snapshot || (song ? publicSong(song) : null)];
-      }).filter(([, song]) => song));
+      const existingIdValues = new Map((selected.songIds || []).map((id) => [id.toString(), id]));
+      const existingSetIds = new Set(existingIdValues.keys());
+      let uniqueIds;
+      let songSnapshots = existingSnapshots;
+      if (body.orderOnly === true) {
+        const rawIds = body.songIds.map(String);
+        if (new Set(rawIds).size !== rawIds.length || rawIds.length !== existingSetIds.size || rawIds.some((id) => !existingSetIds.has(id))) {
+          throw new HttpError(409, 'ชุดนี้มีการเปลี่ยนแปลงจากอุปกรณ์อื่น กรุณาโหลดชุดใหม่แล้วลองอีกครั้ง');
+        }
+        uniqueIds = rawIds.map((id) => existingIdValues.get(id));
+      } else {
+        const snapshotsById = {};
+        for (const set of sets) Object.assign(snapshotsById, set.songSnapshots || {});
+        Object.assign(snapshotsById, existingSnapshots);
+        const rawIds = [...new Set(body.songIds.map((id) => String(id)))];
+        const ids = rawIds.map((id) => {
+          if (/^[a-f\d]{24}$/i.test(id)) return new ObjectId(id);
+          if (existingSetIds.has(id) && snapshotsById[id]) return id;
+          throw new HttpError(400, 'Invalid song id.');
+        });
+        uniqueIds = [...new Map(ids.map((id) => [id.toString(), id])).values()];
+        const objectIds = uniqueIds.filter((id) => id instanceof ObjectId);
+        const catalogSongs = objectIds.length
+          ? await database.collection('groupSongs').find({ groupId: group._id, _id: { $in: objectIds } }).toArray()
+          : [];
+        const catalogIds = new Set(catalogSongs.map((song) => song._id.toString()));
+        // Existing set entries can remain readable from snapshots after removal from the shared library.
+        const outsideGroup = uniqueIds.find((id) => !catalogIds.has(id.toString()) && !(existingSetIds.has(id.toString()) && snapshotsById[id.toString()]));
+        if (outsideGroup) throw new HttpError(400, 'Setlist contains a song outside this group.');
+        songSnapshots = Object.fromEntries(uniqueIds.map((id) => {
+          const idString = id.toString();
+          const snapshot = existingSnapshots[idString] || (existingSetIds.has(idString) ? snapshotsById[idString] : null);
+          const song = catalogSongs.find((item) => item._id.toString() === idString);
+          return [idString, snapshot || (song ? publicSong(song) : null)];
+        }).filter(([, song]) => song));
+      }
       const updatedAt = new Date();
       const setVersion = selected.updatedAt === undefined ? { updatedAt: { $exists: false } } : { updatedAt: selected.updatedAt };
-      const result = await database.collection('groups').updateOne({ _id: group._id, weeklySets: { $elemMatch: { id: setId, ...setVersion } } }, { $set: { 'weeklySets.$.songIds': uniqueIds, 'weeklySets.$.songSnapshots': songSnapshots, 'weeklySets.$.updatedAt': updatedAt, updatedAt, ...(group.activeSetId === setId ? { songIds: uniqueIds } : {}) } });
+      const updateFields = { 'weeklySets.$.songIds': uniqueIds, 'weeklySets.$.updatedAt': updatedAt, updatedAt, ...(group.activeSetId === setId ? { songIds: uniqueIds } : {}) };
+      if (body.orderOnly !== true) updateFields['weeklySets.$.songSnapshots'] = songSnapshots;
+      const result = await database.collection('groups').updateOne({ _id: group._id, weeklySets: { $elemMatch: { id: setId, ...setVersion } } }, { $set: updateFields });
       if (!result.modifiedCount) throw new HttpError(409, 'ชุดนี้มีการเปลี่ยนแปลงจากอุปกรณ์อื่น กรุณาโหลดชุดใหม่แล้วลองอีกครั้ง');
-      const updatedSets = sets.map((set) => set.id === setId ? { ...set, songIds: uniqueIds, songSnapshots, updatedAt } : set);
+      const updatedSets = sets.map((set) => set.id === setId ? { ...set, songIds: uniqueIds, ...(body.orderOnly === true ? {} : { songSnapshots }), updatedAt } : set);
       const updated = { ...group, weeklySets: updatedSets, songIds: group.activeSetId === setId ? uniqueIds : group.songIds, updatedAt: new Date() };
-      notifyGroup(updated, { type: 'group.changed', groupId: group._id.toString(), change: 'setlist' });
+      notifyGroup(updated, { type: 'group.changed', groupId: group._id.toString(), change: body.orderOnly === true ? 'setlist_order' : 'setlist', setId, updatedBy: user._id.toString() });
       return json(res, 200, { group: publicGroup(updated) });
     }
     if (pathParts[3] === 'members' && pathParts[4] && method === 'PATCH') {
