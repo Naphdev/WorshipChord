@@ -192,9 +192,10 @@ async function verifyPassword(password, stored) {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-async function requireGroup(groupId, userId, { withoutSongSnapshots = false } = {}) {
+async function requireGroup(groupId, userId, { withoutSongSnapshots = false, projection = null } = {}) {
   if (!ObjectId.isValid(groupId)) throw new HttpError(400, 'Invalid group id.');
-  const options = withoutSongSnapshots ? { projection: { 'weeklySets.songSnapshots': 0 } } : {};
+  const selectedProjection = projection || (withoutSongSnapshots ? { 'weeklySets.songSnapshots': 0 } : null);
+  const options = selectedProjection ? { projection: selectedProjection } : {};
   const group = await database.collection('groups').findOne({ _id: new ObjectId(groupId) }, options);
   if (!group) throw new HttpError(404, 'Group not found.');
   const member = group.members.find((item) => item.userId.equals(userId));
@@ -709,7 +710,12 @@ async function handleApi(req, res, url) {
     const groupId = pathParts[2];
     const libraryOnlyRequest = pathParts.length === 3 && method === 'GET' && url.searchParams.get('libraryOnly') === 'true';
     const setOrderRequest = pathParts.length === 4 && pathParts[3] === 'setlist' && method === 'PATCH' && url.searchParams.get('orderOnly') === 'true';
-    const { group, member } = await requireGroup(groupId, user._id, { withoutSongSnapshots: libraryOnlyRequest || setOrderRequest });
+    const setDisplayKeyRequest = pathParts.length === 8 && pathParts[3] === 'sets' && pathParts[5] === 'songs' && pathParts[7] === 'display-key' && method === 'PATCH';
+    const libraryDisplayKeyRequest = pathParts.length === 6 && pathParts[3] === 'songs' && pathParts[5] === 'display-key' && method === 'PATCH';
+    const keyRequestProjection = setDisplayKeyRequest
+      ? { members: 1, weeklySets: { $elemMatch: { id: pathParts[4] } } }
+      : libraryDisplayKeyRequest ? { members: 1 } : null;
+    const { group, member } = await requireGroup(groupId, user._id, { withoutSongSnapshots: libraryOnlyRequest || setOrderRequest, projection: keyRequestProjection });
     if (pathParts.length === 4 && pathParts[3] === 'transfer-owner' && method === 'POST') {
       if (member.role !== 'owner' || !group.ownerId.equals(user._id)) throw new HttpError(403, 'Only the current group owner can transfer ownership.');
       const body = await readJson(req);
@@ -1228,6 +1234,10 @@ async function handleApi(req, res, url) {
       delete storedSnapshot.groupId;
       const result = await database.collection('groups').updateOne(filter, { $set: { [`weeklySets.$.songSnapshots.${snapshotKey}`]: storedSnapshot, 'weeklySets.$.updatedAt': updatedSnapshot.updatedAt, updatedAt: updatedSnapshot.updatedAt } });
       if (!result.modifiedCount) throw new HttpError(409, 'This set song changed on another device. Reload it before saving.', { song: { ...currentSnapshot, id: snapshotKey } });
+      if (method === 'PATCH' && pathParts[7] === 'display-key') {
+        notifyGroup(group, { type: 'group.changed', groupId: group._id.toString(), change: 'set_song_updated', setId, songId: snapshotKey, updatedBy: user._id.toString() });
+        return json(res, 200, { song: updatedSnapshot, activeSet: { id: setId } });
+      }
       const updatedGroup = { ...group, weeklySets: group.weeklySets.map((item) => item.id === setId ? { ...item, songSnapshots: { ...(item.songSnapshots || {}), [snapshotKey]: storedSnapshot }, updatedAt: updatedSnapshot.updatedAt } : item) };
       notifyGroup(updatedGroup, { type: 'group.changed', groupId: group._id.toString(), change: 'set_song_updated', setId, songId: snapshotKey, updatedBy: user._id.toString() });
       return json(res, 200, { song: updatedSnapshot, activeSet: { id: setId, songSnapshots: updatedGroup.weeklySets.find((item) => item.id === setId).songSnapshots } });

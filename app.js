@@ -6,6 +6,12 @@ const LAST_USER_KEY = `${DB_NAME}-last-user`;
 const KEY_NAMES = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
 const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+const STRICT_CHORD_PATTERN = /^[A-G](?:#|b)?(?:(?:maj|min|m|dim|aug|sus2|sus4|sus|add)(?:\d{1,2})?|\d{1,2}(?:sus2|sus4|sus|add\d{1,2})?|-)?(?:\/[A-G](?:#|b)?)?$/;
+const displayTextCache = new Map();
+const chordBodyCache = new Map();
+const DISPLAY_TEXT_CACHE_SOURCE_LIMIT = 6;
+const DISPLAY_TEXT_CACHE_VARIANT_LIMIT = 8;
+const CHORD_BODY_CACHE_LIMIT = 12;
 const FLAT_SPELLING_KEYS = new Set(['F', 'Db', 'Eb', 'Gb', 'Ab', 'Bb']);
 const SHARP_SPELLING_KEYS = new Set(['C#', 'D#', 'F#', 'G#', 'A#']);
 const NATURAL = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -951,9 +957,7 @@ function parseRoot(note) {
 
 function strictChordToken(rawToken) {
   const token = String(rawToken || '').replace(/[\[\](){}.,;:|]/g, '').replace(/♯/g, '#').replace(/♭/g, 'b').trim();
-  const quality = '(?:(?:maj|min|m|dim|aug|sus2|sus4|sus|add)(?:\\d{1,2})?|\\d{1,2}(?:sus2|sus4|sus|add\\d{1,2})?|-)?';
-  const pattern = new RegExp(`^[A-G](?:#|b)?${quality}(?:\\/[A-G](?:#|b)?)?$`);
-  return pattern.test(token) ? token : null;
+  return STRICT_CHORD_PATTERN.test(token) ? token : null;
 }
 
 function transposeChord(chord, shift, targetKey = 'C') {
@@ -994,7 +998,7 @@ function transposeChordExpression(value, shift, targetKey) {
   });
 }
 
-function displayText(song, targetKey = song?.key || 'C') {
+function transposeSongText(song, targetKey = song?.key || 'C') {
   if (!song) return '';
   const shift = (keyIndex(targetKey) - keyIndex(song.key || 'C') + 12) % 12;
   return String(song.text || '').split(/\r?\n/).map((line) => {
@@ -1023,6 +1027,32 @@ function displayText(song, targetKey = song?.key || 'C') {
       return `[${transposed.join('')}]`;
     });
   }).join('\n');
+}
+
+function displayText(song, targetKey = song?.key || 'C') {
+  if (!song) return '';
+  const sourceText = String(song.text || '');
+  if (sourceText.length > 100000) return transposeSongText(song, targetKey);
+  const sourceKey = String(song.key || 'C');
+  const resolvedTargetKey = String(targetKey || sourceKey);
+  let variants = displayTextCache.get(sourceText);
+  const variantKey = `${sourceKey}\u0000${resolvedTargetKey}`;
+  if (variants?.has(variantKey)) {
+    const cached = variants.get(variantKey);
+    variants.delete(variantKey);
+    variants.set(variantKey, cached);
+    displayTextCache.delete(sourceText);
+    displayTextCache.set(sourceText, variants);
+    return cached;
+  }
+  const displayed = transposeSongText(song, resolvedTargetKey);
+  if (!variants) variants = new Map();
+  variants.set(variantKey, displayed);
+  while (variants.size > DISPLAY_TEXT_CACHE_VARIANT_LIMIT) variants.delete(variants.keys().next().value);
+  displayTextCache.delete(sourceText);
+  displayTextCache.set(sourceText, variants);
+  while (displayTextCache.size > DISPLAY_TEXT_CACHE_SOURCE_LIMIT) displayTextCache.delete(displayTextCache.keys().next().value);
+  return displayed;
 }
 
 function chordTokensForKeyEstimate(text) {
@@ -1523,7 +1553,7 @@ function connectRealtime() {
       try { await loadGroups(); } catch { /* Keep the current local songbook usable. */ }
     }
     if (message.type === 'group.changed' && message.groupId === activeGroup?.id) {
-      if (message.change === 'setlist_order' && message.updatedBy === authUser?.id) return;
+      if (message.updatedBy === authUser?.id && ['setlist_order', 'set_song_updated', 'song_key_changed'].includes(message.change)) return;
       if (message.change === 'group_deleted') {
         if (!$('readerView').hidden && ['group', 'groupLibrary'].includes(readerContext)) showView('library');
         activeGroup = null; sharedSongs = []; sharedSongsGroupId = null;
@@ -1708,6 +1738,19 @@ async function refreshInvalidGroupSongId() {
   } catch { return false; }
 }
 
+function applyGroupDisplayKeyLocally(song, context, renderReader = currentSong?.id === song.id) {
+  if (context === 'group') activeSetSongs = activeSetSongs.map((item) => item.id === song.id ? song : item);
+  else if (context === 'groupLibrary') sharedSongs = sharedSongs.map((item) => item.id === song.id ? song : item);
+  if (renderReader) {
+    currentSong = song;
+    $('readerKeySelect').value = song.displayKey || song.key || 'C';
+    renderChordContent($('readerChords'), song, $('readerKeySelect').value);
+    renderReaderQueue();
+  }
+  if (context === 'group') renderGroupSongs();
+  else if (context === 'groupLibrary') renderGroupLibrary();
+}
+
 async function setGroupDisplayKey(key) {
   if (readerContext !== 'group' || !currentSong || !activeGroup || !activeWeeklySet || (!canEditActiveGroup() && !(offlineMode && offlineGroupSnapshot))) return false;
   if (!offlineMode && !await refreshInvalidGroupSongId()) {
@@ -1718,31 +1761,38 @@ async function setGroupDisplayKey(key) {
   if (offlineMode && offlineGroupSnapshot) {
     return setOfflineGroupDisplayKey(key);
   }
+  const previousSong = currentSong;
+  const groupId = activeGroup.id;
+  const setId = activeWeeklySet.id;
+  const songId = currentSong.id;
+  applyGroupDisplayKeyLocally({ ...currentSong, displayKey: key }, 'group');
+  $('readerKeySelect').disabled = true;
+  $('readerSourceKeyButton').disabled = true;
   try {
-    const result = await api(`/api/groups/${encodeURIComponent(activeGroup.id)}/sets/${encodeURIComponent(activeWeeklySet.id)}/songs/${encodeURIComponent(currentSong.id)}/display-key`, {
+    const result = await api(`/api/groups/${encodeURIComponent(groupId)}/sets/${encodeURIComponent(setId)}/songs/${encodeURIComponent(songId)}/display-key`, {
       method: 'PATCH',
-      body: JSON.stringify({ key, expectedRevision: currentSong.revision || 1 })
+      body: JSON.stringify({ key, expectedRevision: previousSong.revision || 1 })
     });
-    currentSong = result.song;
-    activeSetSongs = activeSetSongs.map((song) => song.id === result.song.id ? result.song : song);
-    activeWeeklySet = { ...activeWeeklySet, songSnapshots: result.activeSet.songSnapshots };
-    await saveGroupSnapshot({ id: activeGroup.id, group: activeGroup, songs: sharedSongs, activeSet: activeWeeklySet, setSongs: activeSetSongs, savedAt: Date.now() }).catch(() => {});
-    $('readerKeySelect').value = result.song.displayKey || result.song.key;
-    renderChordContent($('readerChords'), result.song, $('readerKeySelect').value);
-    renderGroupSongs();
+    if (activeGroup?.id === groupId && activeWeeklySet?.id === setId) {
+      activeSetSongs = activeSetSongs.map((song) => song.id === result.song.id ? result.song : song);
+      activeWeeklySet = {
+        ...activeWeeklySet,
+        songSnapshots: { ...(activeWeeklySet.songSnapshots || {}), [result.song.id]: result.song }
+      };
+      if (currentSong?.id === songId && readerContext === 'group') currentSong = result.song;
+      await saveGroupSnapshot({ id: groupId, group: activeGroup, songs: sharedSongs, activeSet: activeWeeklySet, setSongs: activeSetSongs, savedAt: Date.now() }).catch(() => {});
+    }
     notify(`เปลี่ยนคีย์เฉพาะชุดนี้เป็น ${key} แล้ว`);
     return true;
   } catch (error) {
     notify(error.message || 'เปลี่ยนคีย์กลุ่มไม่สำเร็จ');
-    const latest = error.payload?.song || activeSetSongs.find((song) => song.id === currentSong?.id);
-    if (latest) {
-      currentSong = latest;
-      activeSetSongs = activeSetSongs.map((song) => song.id === latest.id ? latest : song);
-      $('readerKeySelect').value = latest.displayKey || latest.key || 'C';
-      renderChordContent($('readerChords'), latest, $('readerKeySelect').value);
-      renderGroupSongs();
-    }
+    const latest = error.payload?.song || previousSong;
+    if (activeGroup?.id === groupId && activeWeeklySet?.id === setId) applyGroupDisplayKeyLocally(latest, 'group', currentSong?.id === songId && readerContext === 'group');
     return false;
+  } finally {
+    $('readerKeySelect').disabled = false;
+    $('readerSourceKeyButton').disabled = false;
+    setReaderKeyGuidance(readerContext);
   }
 }
 
@@ -1751,12 +1801,12 @@ async function setOfflineGroupDisplayKey(key) {
   currentSong = { ...currentSong, displayKey: key };
   if (readerContext === 'group') activeSetSongs = activeSetSongs.map((song) => song.id === currentSong.id ? currentSong : song);
   else if (readerContext === 'groupLibrary') sharedSongs = sharedSongs.map((song) => song.id === currentSong.id ? currentSong : song);
-  await saveGroupSnapshot({ id: activeGroup.id, group: activeGroup, songs: sharedSongs, activeSet: activeWeeklySet, setSongs: activeSetSongs, savedAt: Date.now() }).catch(() => {});
-  renderGroupSongs();
-  renderGroupLibrary();
   $('readerKeySelect').value = key;
   renderChordContent($('readerChords'), currentSong, key);
   renderReaderQueue();
+  if (readerContext === 'group') renderGroupSongs();
+  else renderGroupLibrary();
+  await saveGroupSnapshot({ id: activeGroup.id, group: activeGroup, songs: sharedSongs, activeSet: activeWeeklySet, setSongs: activeSetSongs, savedAt: Date.now() }).catch(() => {});
   notify(`เปลี่ยนคีย์เฉพาะเครื่องนี้เป็น ${key} · ไม่ได้เปลี่ยนเพลงในกลุ่ม`);
   return true;
 }
@@ -1806,16 +1856,30 @@ async function setGroupLibraryDisplayKey(key) {
     return false;
   }
   if (key === (currentSong.displayKey || currentSong.key || 'C')) return true;
+  const previousSong = currentSong;
+  const groupId = activeGroup.id;
+  const songId = currentSong.id;
+  applyGroupDisplayKeyLocally({ ...currentSong, displayKey: key }, 'groupLibrary');
+  $('readerKeySelect').disabled = true;
+  $('readerSourceKeyButton').disabled = true;
   try {
-    const result = await api(`/api/groups/${encodeURIComponent(activeGroup.id)}/songs/${encodeURIComponent(currentSong.id)}/display-key`, { method: 'PATCH', body: JSON.stringify({ key, expectedRevision: currentSong.revision || 1 }) });
-    currentSong = result.song;
-    sharedSongs = sharedSongs.map((song) => song.id === currentSong.id ? currentSong : song);
-    $('readerKeySelect').value = currentSong.displayKey || currentSong.key;
-    renderChordContent($('readerChords'), currentSong, $('readerKeySelect').value);
-    renderGroupLibrary();
+    const result = await api(`/api/groups/${encodeURIComponent(groupId)}/songs/${encodeURIComponent(songId)}/display-key`, { method: 'PATCH', body: JSON.stringify({ key, expectedRevision: previousSong.revision || 1 }) });
+    if (activeGroup?.id === groupId) {
+      sharedSongs = sharedSongs.map((song) => song.id === result.song.id ? result.song : song);
+      if (currentSong?.id === songId && readerContext === 'groupLibrary') currentSong = result.song;
+      await saveGroupSnapshot({ id: groupId, group: activeGroup, songs: sharedSongs, activeSet: activeWeeklySet, setSongs: activeSetSongs, savedAt: Date.now() }).catch(() => {});
+    }
     notify(`เปลี่ยนคีย์ในคลังกลุ่มเป็น ${key} แล้ว`);
     return true;
-  } catch (error) { notify(error.message || 'เปลี่ยนคีย์คลังกลุ่มไม่สำเร็จ'); return false; }
+  } catch (error) {
+    notify(error.message || 'เปลี่ยนคีย์คลังกลุ่มไม่สำเร็จ');
+    if (activeGroup?.id === groupId) applyGroupDisplayKeyLocally(error.payload?.song || previousSong, 'groupLibrary', currentSong?.id === songId && readerContext === 'groupLibrary');
+    return false;
+  } finally {
+    $('readerKeySelect').disabled = false;
+    $('readerSourceKeyButton').disabled = false;
+    setReaderKeyGuidance(readerContext);
+  }
 }
 
 async function hydrateAccount() {
@@ -2628,23 +2692,31 @@ function renderChordContent(target, song, key) {
     return;
   }
   const text = displayText(song, key);
-  const lines = text.split(/\r?\n/);
   const title = target.classList.contains('reader-chords') ? '' : `<h2 class="song-title-preview">${escapeHtml(song.title || 'เพลงไม่มีชื่อ')}</h2><p class="song-artist-preview">${escapeHtml(song.artist || '')}</p>`;
-  const isSection = (line) => /^\s*\[(?!\s*[A-G][#b]?(?:m|maj|sus|dim|aug|add|[0-9]|\/|\s|\)|\()*)[^\]]+\]\s*$/.test(line);
-  const isChordRow = (line) => {
-    const tokens = line.trim().split(/\s+/).filter(Boolean);
-    return tokens.length > 0 && !/[\u0E00-\u0E7F]/.test(line) && tokens.every((token) => /^[|,;:/]+$/.test(token) || strictChordToken(token));
-  };
-  const renderLine = (line, extra = '') => `<div class="song-line ${extra}">${line.trim() ? chordHtml(line) : '&nbsp;'}</div>`;
-  const body = [];
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    if (isSection(line)) { body.push(`<div class="song-pair section-pair">${renderLine(line, 'section-line')}</div>`); continue; }
-    if (isChordRow(line) && lines[i + 1]?.trim() && !isSection(lines[i + 1])) {
-      body.push(`<div class="song-pair">${renderLine(line)}${renderLine(lines[++i])}</div>`);
-    } else body.push(`<div class="song-pair">${renderLine(line)}</div>`);
+  let renderedBody = chordBodyCache.get(text);
+  if (renderedBody !== undefined) {
+    chordBodyCache.delete(text);
+    chordBodyCache.set(text, renderedBody);
+  } else {
+    const lines = text.split(/\r?\n/);
+    const isSection = (line) => /^\s*\[(?!\s*[A-G][#b]?(?:m|maj|sus|dim|aug|add|[0-9]|\/|\s|\)|\()*)[^\]]+\]\s*$/.test(line);
+    const isChordRow = (line) => {
+      const tokens = line.trim().split(/\s+/).filter(Boolean);
+      return tokens.length > 0 && !/[\u0E00-\u0E7F]/.test(line) && tokens.every((token) => /^[|,;:/]+$/.test(token) || strictChordToken(token));
+    };
+    const renderLine = (line, extra = '') => `<div class="song-line ${extra}">${line.trim() ? chordHtml(line) : '&nbsp;'}</div>`;
+    const body = [];
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (isSection(line)) { body.push(`<div class="song-pair section-pair">${renderLine(line, 'section-line')}</div>`); continue; }
+      if (isChordRow(line) && lines[i + 1]?.trim() && !isSection(lines[i + 1])) {
+        body.push(`<div class="song-pair">${renderLine(line)}${renderLine(lines[++i])}</div>`);
+      } else body.push(`<div class="song-pair">${renderLine(line)}</div>`);
+    }
+    renderedBody = body.join('');
+    chordBodyCache.set(text, renderedBody);
+    while (chordBodyCache.size > CHORD_BODY_CACHE_LIMIT) chordBodyCache.delete(chordBodyCache.keys().next().value);
   }
-  const renderedBody = body.join('');
   target.innerHTML = `${title}${renderedBody}`;
   if (target.classList.contains('two-columns')) setFitLayout(target, target.classList.contains('fit-layout'), true);
 }
