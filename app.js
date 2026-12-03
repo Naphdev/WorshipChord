@@ -1044,7 +1044,7 @@ function transposeSongText(song, targetKey = song?.key || 'C') {
     // Chord lists after section labels (e.g. "INTRO: | A | F#m | E | D |")
     // are plain text rather than [chord] tokens. Only transpose when every
     // non-chord character in the labeled suffix is a list separator.
-    const labeledList = /^(\s*(?:intro|midtro|interlude|ending|outro|solo|bridge|tag|verse\s*\d*|pre[-\s]?chorus|chorus|post[-\s]?chorus|vamp|refrain|instrumental)(?:\s*:\s*|\s+\|\s*))(.*)$/i.exec(line);
+    const labeledList = /^(\s*(?:intro|midtro|interlude|ending|outtro|outro|solo|bridge|break(?:down)?|build|drop|hook|coda|turnaround|tag|verse|pre[-\s]?chorus|chorus|post[-\s]?chorus|vamp|refrain|instrumental)(?:\s*\d+)?(?:\s*:\s*|\s+\|\s*))(.*)$/i.exec(line);
     if (labeledList) {
       const suffix = labeledList[2];
       const repeatCount = /(\s*(?:\(\s*\d+\s*\)|\*\s*\d+)\s*)$/.exec(suffix);
@@ -1110,7 +1110,7 @@ function chordTokensForKeyEstimate(text) {
   };
   for (const line of String(text || '').split(/\r?\n/)) {
     for (const bracket of line.matchAll(/\[([^\]]+)\]/g)) addExpression(bracket[1]);
-    const labeled = /^\s*(?:intro|midtro|interlude|ending|outro|bridge|tag|verse\s*\d*|pre[-\s]?chorus|chorus|post[-\s]?chorus|vamp|refrain|instrumental)\s*:\s*(.*)$/i.exec(line);
+    const labeled = /^\s*(?:intro|midtro|interlude|ending|outtro|outro|solo|bridge|break(?:down)?|build|drop|hook|coda|turnaround|tag|verse|pre[-\s]?chorus|chorus|post[-\s]?chorus|vamp|refrain|instrumental)(?:\s*\d+)?\s*:\s*(.*)$/i.exec(line);
     const row = labeled?.[1] || (!line.includes('[') && !/[\u0E00-\u0E7F]/.test(line) ? line : '');
     if (row) addExpression(row);
   }
@@ -2586,7 +2586,7 @@ function setFitLayout(container, fit, columns) {
     const nodes = [...container.children];
     const headings = nodes.filter((node) => node.matches('.song-title-preview, .song-artist-preview'));
     const songPairs = nodes.filter((node) => node.matches('.song-pair'));
-    if (songPairs.length < 2) return;
+    if (songPairs.length < 2) return false;
 
     const fontSize = Number.parseFloat(window.getComputedStyle(container).fontSize) || 16;
     const columnWidth = Math.max(140, (container.clientWidth - 48) / 2);
@@ -2604,26 +2604,33 @@ function setFitLayout(container, fit, columns) {
     let activeHeading = null;
     const blocks = songPairs.map((node) => {
       const isHeading = node.matches('.section-pair');
-      if (isHeading) { sectionId += 1; activeHeading = node; }
+      const isInlineSection = node.matches('.inline-section-pair');
+      if (isHeading || isInlineSection) { sectionId += 1; activeHeading = isHeading ? node : null; }
       return { node, sectionId, heading: activeHeading, isHeading, weight: estimatePairHeight(node) };
     });
     const totalHeight = blocks.reduce((sum, block) => sum + block.weight, 0);
     let cutAt = Math.ceil(blocks.length / 2);
     let bestDifference = Number.POSITIVE_INFINITY;
     let leftHeight = 0;
-    const isStanzaBoundary = (index) => blocks[index].isHeading
-      || [...blocks[index - 1].node.querySelectorAll('.song-line')].every((line) => !line.textContent.trim());
+    const isStanzaBoundary = (index) => {
+      const previousIsBlank = [...blocks[index - 1].node.querySelectorAll('.song-line')].every((line) => !line.textContent.trim());
+      const followsSectionLabel = previousIsBlank && blocks[index - 2]?.node.matches('.section-label-pair, .inline-section-pair');
+      return blocks[index].isHeading || (previousIsBlank && !followsSectionLabel);
+    };
     for (let index = 1; index < blocks.length; index += 1) {
       leftHeight += blocks[index - 1].weight;
       if (!isStanzaBoundary(index)) continue;
       if (blocks[index - 1].isHeading) continue;
+      const rightHeight = totalHeight - leftHeight;
+      // Keep tiny intro/outro sections from becoming an entire column.
+      if (leftHeight < totalHeight * 0.3 || rightHeight < totalHeight * 0.3) continue;
       const repeatsHeading = blocks[index - 1].sectionId > 0 && blocks[index - 1].sectionId === blocks[index].sectionId;
       const difference = Math.abs(totalHeight - leftHeight * 2) + (repeatsHeading ? blocks[index - 1].heading?.querySelectorAll('.song-line').length || 1 : 0);
       if (difference < bestDifference) { bestDifference = difference; cutAt = index; }
     }
     // If the song has no safe stanza boundary, keep it in one column rather
     // than splitting a verse just to make both columns the same height.
-    if (!Number.isFinite(bestDifference)) return;
+    if (!Number.isFinite(bestDifference)) return false;
 
     const wrapper = document.createElement('div');
     wrapper.className = 'song-columns';
@@ -2640,6 +2647,7 @@ function setFitLayout(container, fit, columns) {
     wrapper.append(left, right);
     container.replaceChildren(...headings, wrapper);
   }
+  return true;
 }
 
 function getReaderPreferences() {
@@ -2782,6 +2790,8 @@ function renderChordContent(target, song, key) {
   } else {
     const lines = text.split(/\r?\n/);
     const isSection = (line) => /^\s*\[(?!\s*[A-G][#b]?(?:m|maj|sus|dim|aug|add|[0-9]|\/|\s|\)|\()*)[^\]]+\]\s*$/.test(line);
+    const isInlineSection = (line) => /^\s*(?:intro|midtro|interlude|ending|outtro|outro|solo|bridge|break(?:down)?|build|drop|hook|coda|turnaround|tag|verse|pre[-\s]?chorus|chorus|post[-\s]?chorus|vamp|refrain|instrumental)(?:\s*\d+)?\s*:\s*(?:\(\s*\d+\s*x\s*\)|\*\s*\d+)?\s*\S.*$/i.test(line);
+    const isSectionLabel = (line) => /^\s*(?:intro|midtro|interlude|ending|outtro|outro|solo|bridge|break(?:down)?|build|drop|hook|coda|turnaround|tag|verse|pre[-\s]?chorus|chorus|post[-\s]?chorus|vamp|refrain|instrumental)(?:\s*\d+)?\s*:?(?:\s*\(\s*\d+\s*x\s*\)|\*\s*\d+)?\s*$/i.test(line);
     const isChordRow = (line) => {
       const tokens = line.trim().split(/\s+/).filter(Boolean);
       return tokens.length > 0 && !/[\u0E00-\u0E7F]/.test(line) && tokens.every((token) => /^[|,;:/]+$/.test(token) || strictChordToken(token));
@@ -2791,6 +2801,8 @@ function renderChordContent(target, song, key) {
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i];
       if (isSection(line)) { body.push(`<div class="song-pair section-pair">${renderLine(line, 'section-line')}</div>`); continue; }
+      if (isInlineSection(line)) { body.push(`<div class="song-pair inline-section-pair">${renderLine(line, 'section-line')}</div>`); continue; }
+      if (isSectionLabel(line)) { body.push(`<div class="song-pair section-label-pair">${renderLine(line, 'section-line')}</div>`); continue; }
       if (isChordRow(line)) {
         let chordEnd = i;
         while (chordEnd + 1 < lines.length && isChordRow(lines[chordEnd + 1])) chordEnd += 1;
@@ -3785,7 +3797,13 @@ function bindEvents() {
     $(fitId).addEventListener('click', () => {
       const button = $(fitId);
       button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
-      setFitLayout($(targetId), button.getAttribute('aria-pressed') === 'true', $(columnsId).getAttribute('aria-pressed') === 'true');
+      const columnsEnabled = $(columnsId).getAttribute('aria-pressed') === 'true';
+      const layoutReady = setFitLayout($(targetId), button.getAttribute('aria-pressed') === 'true', columnsEnabled);
+      if (!layoutReady && columnsEnabled) {
+        $(columnsId).setAttribute('aria-pressed', 'false');
+        setFitLayout($(targetId), button.getAttribute('aria-pressed') === 'true', false);
+        notify('เพลงนี้แสดงผลคอลัมน์เดียวเพื่อป้องกันเนื้อหาเพี้ยน');
+      }
       const isReader = targetId === 'readerChords';
       applyCompactText($(targetId), Number($(isReader ? 'readerFontSize' : 'fontSizeRange').value), Number($(isReader ? 'readerLineSpacing' : 'lineSpacingRange').value), button.getAttribute('aria-pressed') === 'true');
       if (isReader) saveReaderPreferences();
@@ -3798,7 +3816,12 @@ function bindEvents() {
         return;
       }
       button.setAttribute('aria-pressed', String(!isEnabled));
-      setFitLayout($(targetId), $(fitId).getAttribute('aria-pressed') === 'true', button.getAttribute('aria-pressed') === 'true');
+      const layoutReady = setFitLayout($(targetId), $(fitId).getAttribute('aria-pressed') === 'true', button.getAttribute('aria-pressed') === 'true');
+      if (!layoutReady) {
+        button.setAttribute('aria-pressed', 'false');
+        setFitLayout($(targetId), $(fitId).getAttribute('aria-pressed') === 'true', false);
+        notify('เพลงนี้แสดงผลคอลัมน์เดียวเพื่อป้องกันเนื้อหาเพี้ยน');
+      }
       if (targetId === 'readerChords') saveReaderPreferences();
     });
   }
