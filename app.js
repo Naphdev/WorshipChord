@@ -8,15 +8,47 @@ const MINOR_KEY_NAMES = ['Cm', 'C#m', 'Dbm', 'Dm', 'D#m', 'Ebm', 'Em', 'Fm', 'F#
 const KEY_NAMES = [...MAJOR_KEY_NAMES, ...MINOR_KEY_NAMES];
 const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
-const STRICT_CHORD_PATTERN = /^[A-G](?:#|b)?(?:(?:maj|min|m|dim|aug|sus2|sus4|sus|add)(?:\d{1,2})?|\d{1,2}(?:sus2|sus4|sus|add\d{1,2})?|-)?(?:\/[A-G](?:#|b)?)?$/;
+const STRICT_CHORD_PATTERN = /^[A-G](?:(?:#{1,2}|b{1,2}))?(?:(?:maj|min|m|dim|aug|sus2|sus4|sus|add)(?:\d{1,2})?|\d{1,2}(?:sus2|sus4|sus|add\d{1,2})?|-)?(?:\/[A-G](?:(?:#{1,2}|b{1,2}))?)?$/;
 const displayTextCache = new Map();
 const chordBodyCache = new Map();
 const DISPLAY_TEXT_CACHE_SOURCE_LIMIT = 6;
 const DISPLAY_TEXT_CACHE_VARIANT_LIMIT = 8;
 const CHORD_BODY_CACHE_LIMIT = 12;
-const FLAT_SPELLING_KEYS = new Set(['F', 'Db', 'Eb', 'Gb', 'Ab', 'Bb']);
-const SHARP_SPELLING_KEYS = new Set(['C#', 'D#', 'F#', 'G#', 'A#']);
+const FLAT_SPELLING_KEYS = new Set(['F', 'Db', 'Eb', 'Gb', 'Ab', 'Bb', 'Cm', 'Dbm', 'Dm', 'Ebm', 'Fm', 'Gbm', 'Gm', 'Abm', 'Bbm']);
+const SHARP_SPELLING_KEYS = new Set(['C#', 'D#', 'F#', 'G#', 'A#', 'C#m', 'D#m', 'F#m', 'G#m', 'A#m']);
 const NATURAL = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+function keySpellingNames(key) {
+  const normalized = String(key || 'C').replace('♯', '#').replace('♭', 'b');
+  const minor = /m$/i.test(normalized);
+  const tonic = /^([A-G])((?:#|b)?)m?$/i.exec(normalized);
+  const tonicLetter = tonic?.[1]?.toUpperCase() || 'C';
+  const tonicPitch = keyIndex(normalized);
+  const intervals = minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+  const letters = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+  const tonicLetterIndex = letters.indexOf(tonicLetter);
+  const names = new Array(12);
+
+  intervals.forEach((interval, degree) => {
+    const letter = letters[(tonicLetterIndex + degree) % letters.length];
+    const pitch = (tonicPitch + interval) % 12;
+    const accidental = (pitch - NATURAL[letter] + 12) % 12;
+    const suffix = accidental === 0 ? '' : accidental === 1 ? '#' : accidental === 2 ? '##' : accidental === 11 ? 'b' : accidental === 10 ? 'bb' : null;
+    if (suffix !== null) names[pitch] = `${letter}${suffix}`;
+  });
+
+  const preferFlats = normalized.includes('b') || FLAT_SPELLING_KEYS.has(normalized);
+  const fallback = preferFlats ? FLAT_NAMES : SHARP_NAMES;
+  for (let pitch = 0; pitch < 12; pitch += 1) names[pitch] ||= fallback[pitch];
+  return names;
+}
+
+function isDiatonicPitch(key, pitch) {
+  const minor = /m$/i.test(String(key || 'C'));
+  const intervals = minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+  const tonic = keyIndex(key);
+  return intervals.some((interval) => (tonic + interval) % 12 === pitch);
+}
 
 const $ = (id) => document.getElementById(id);
 let pageScrollLockActive = false;
@@ -952,9 +984,10 @@ function keyIndex(value) {
 }
 
 function parseRoot(note) {
-  const match = /^([A-G])([#b]?)(.*)$/.exec(note);
+  const match = /^([A-G])((?:#{1,2}|b{1,2})?)(.*)$/.exec(note);
   if (!match) return null;
-  const semitones = (NATURAL[match[1]] + (match[2] === '#' ? 1 : match[2] === 'b' ? -1 : 0) + 12) % 12;
+  const accidental = match[2].startsWith('#') ? match[2].length : match[2].startsWith('b') ? -match[2].length : 0;
+  const semitones = (NATURAL[match[1]] + accidental + 12) % 12;
   return { semitones, suffix: match[3] };
 }
 
@@ -964,30 +997,32 @@ function strictChordToken(rawToken) {
 }
 
 function transposeChord(chord, shift, targetKey = 'C') {
-  const match = /^([A-G][#b]?)(.*)$/.exec(chord);
+  const match = /^([A-G](?:(?:#{1,2}|b{1,2}))?)(.*)$/.exec(chord);
   if (!match) return chord;
   const root = parseRoot(match[1]);
   if (!root) return chord;
   let suffix = match[2];
   let bass = '';
-  const targetRootKey = String(targetKey || 'C').replace(/m$/i, '');
-  const preferFlatsFor = (note) => FLAT_SPELLING_KEYS.has(targetRootKey)
-    || (!SHARP_SPELLING_KEYS.has(targetRootKey) && shift === 0 && note.includes('b'));
-  const slash = /^(.*)\/([A-G][#b]?)$/.exec(suffix);
+  const targetSpelling = String(targetKey || 'C').replace('♯', '#').replace('♭', 'b');
+  const names = keySpellingNames(targetSpelling);
+  const slash = /^(.*)\/([A-G](?:(?:#{1,2}|b{1,2}))?)$/.exec(suffix);
+  const rootPitch = (root.semitones + shift + 120) % 12;
+  let rootName = names[rootPitch];
+  if (shift % 12 === 0 && match[1].includes('b') && !isDiatonicPitch(targetSpelling, rootPitch)) rootName = FLAT_NAMES[rootPitch];
   if (slash) {
     suffix = slash[1];
     const bassRoot = parseRoot(slash[2]);
-    const names = preferFlatsFor(slash[2]) ? FLAT_NAMES : SHARP_NAMES;
-    bass = `/${names[(bassRoot.semitones + shift + 120) % 12]}`;
+    const bassPitch = (bassRoot.semitones + shift + 120) % 12;
+    let bassName = names[bassPitch];
+    if (shift % 12 === 0 && slash[2].includes('b') && !isDiatonicPitch(targetSpelling, bassPitch)) bassName = FLAT_NAMES[bassPitch];
+    bass = `/${bassName}`;
   }
-  const useFlat = preferFlatsFor(match[1]);
-  const names = useFlat ? FLAT_NAMES : SHARP_NAMES;
-  return `${names[(root.semitones + shift + 120) % 12]}${suffix}${bass}`;
+  return `${rootName}${suffix}${bass}`;
 }
 
 // Keep this in sync with strictChordToken: chord quality extensions belong
 // after the quality too (e.g. Dm7, Em7, Fmaj7), not only after a bare root.
-const CHORD_EXPRESSION_PATTERN = /[A-G](?:#|b)?(?:(?:(?:maj|min|m|dim|aug|sus2|sus4|sus|add)(?:\d{1,2})?)|(?:\d{1,2}(?:sus2|sus4|sus|add\d{1,2})?)|-)?(?:\/[A-G](?:#|b)?)?/g;
+const CHORD_EXPRESSION_PATTERN = /[A-G](?:(?:#{1,2}|b{1,2}))?(?:(?:(?:maj|min|m|dim|aug|sus2|sus4|sus|add)(?:\d{1,2})?)|(?:\d{1,2}(?:sus2|sus4|sus|add\d{1,2})?)|-)?(?:\/[A-G](?:(?:#{1,2}|b{1,2}))?)?/g;
 
 function isChordExpression(value) {
   const chords = value.match(CHORD_EXPRESSION_PATTERN) || [];
@@ -1090,7 +1125,7 @@ function suggestSourceKey(text) {
   const majorQualities = ['major', 'minor', 'minor', 'major', 'major', 'minor', 'dim'];
   const minorQualities = ['minor', 'dim', 'major', 'minor', 'minor', 'major', 'major'];
   const parsed = chords.map((token) => {
-    const rootMatch = /^([A-G](?:#|b)?)/.exec(token);
+    const rootMatch = /^([A-G](?:(?:#{1,2}|b{1,2}))?)/.exec(token);
     const root = parseRoot(rootMatch?.[1] || '');
     const suffix = token.slice(rootMatch?.[0].length || 0).split('/')[0].toLowerCase();
     const quality = /dim/.test(suffix) ? 'dim' : /aug/.test(suffix) ? 'aug' : /m|min/.test(suffix) && !/maj/.test(suffix) ? 'minor' : /sus/.test(suffix) ? 'sus' : 'major';
