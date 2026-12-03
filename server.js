@@ -131,6 +131,11 @@ function publicGroup(group) {
   return { ...fields, id: _id.toString(), ownerId: ownerId.toString(), songIds: (songIds || []).map((id) => id.toString()), librarySongIds: (librarySongIds || []).map((id) => id.toString()), weeklySets: weeklySets.map((set) => ({ ...set, id: set.id, songIds: (set.songIds || []).map((id) => id.toString()) })), activeSetId, members: (members || []).map((member) => ({ ...member, userId: member.userId.toString() })) };
 }
 
+function publicGroupSummary(group) {
+  const result = publicGroup(group);
+  return { ...result, weeklySets: result.weeklySets.map(({ songSnapshots, ...set }) => set) };
+}
+
 function currentWeekRange(date = new Date()) {
   const bangkok = new Date(date.getTime() + 7 * 60 * 60 * 1000);
   const start = new Date(Date.UTC(bangkok.getUTCFullYear(), bangkok.getUTCMonth(), bangkok.getUTCDate()));
@@ -187,9 +192,10 @@ async function verifyPassword(password, stored) {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-async function requireGroup(groupId, userId) {
+async function requireGroup(groupId, userId, { withoutSongSnapshots = false } = {}) {
   if (!ObjectId.isValid(groupId)) throw new HttpError(400, 'Invalid group id.');
-  const group = await database.collection('groups').findOne({ _id: new ObjectId(groupId) });
+  const options = withoutSongSnapshots ? { projection: { 'weeklySets.songSnapshots': 0 } } : {};
+  const group = await database.collection('groups').findOne({ _id: new ObjectId(groupId) }, options);
   if (!group) throw new HttpError(404, 'Group not found.');
   const member = group.members.find((item) => item.userId.equals(userId));
   if (!member) throw new HttpError(403, 'Group access denied.');
@@ -269,6 +275,22 @@ function normalizeDuplicateField(value) {
 
 function duplicateSongKey(title, artist) {
   return JSON.stringify([normalizeDuplicateField(title), normalizeDuplicateField(artist)]);
+}
+
+async function findGroupSongDuplicate(groupId, title, artist, excludeId = null) {
+  const collection = database.collection('groupSongs');
+  const duplicateKey = duplicateSongKey(title, artist);
+  const scope = { groupId, ...(excludeId ? { _id: { $ne: excludeId } } : {}) };
+  const indexed = await collection.findOne({ ...scope, duplicateKey });
+  if (indexed) return indexed;
+
+  // Older songs may not have the indexed key yet, so retain the previous duplicate check for those rows.
+  const legacySongs = await collection.find({
+    ...scope,
+    $or: [{ duplicateKey: { $exists: false } }, { duplicateKey: null }]
+  }, { projection: { title: 1, artist: 1 } }).toArray();
+  const legacy = legacySongs.find((song) => duplicateSongKey(song.title, song.artist) === duplicateKey);
+  return legacy ? collection.findOne({ _id: legacy._id, groupId }) : null;
 }
 
 function sameSongContent(left, right) {
@@ -641,8 +663,11 @@ async function handleApi(req, res, url) {
   }
 
   if (pathParts[1] === 'groups' && pathParts.length === 2 && method === 'GET') {
-    const groups = await database.collection('groups').find({ 'members.userId': user._id }).sort({ name: 1 }).toArray();
-    return json(res, 200, { groups: groups.map(publicGroup) });
+    const groups = await database.collection('groups').find(
+      { 'members.userId': user._id },
+      { projection: { 'weeklySets.songSnapshots': 0 } }
+    ).sort({ name: 1 }).toArray();
+    return json(res, 200, { groups: groups.map(publicGroupSummary) });
   }
   if (pathParts[1] === 'groups' && pathParts.length === 2 && method === 'POST') {
     const body = await readJson(req);
@@ -682,7 +707,9 @@ async function handleApi(req, res, url) {
 
   if (pathParts[1] === 'groups' && pathParts[2]) {
     const groupId = pathParts[2];
-    const { group, member } = await requireGroup(groupId, user._id);
+    const libraryOnlyRequest = pathParts.length === 3 && method === 'GET' && url.searchParams.get('libraryOnly') === 'true';
+    const setOrderRequest = pathParts.length === 4 && pathParts[3] === 'setlist' && method === 'PATCH' && url.searchParams.get('orderOnly') === 'true';
+    const { group, member } = await requireGroup(groupId, user._id, { withoutSongSnapshots: libraryOnlyRequest || setOrderRequest });
     if (pathParts.length === 4 && pathParts[3] === 'transfer-owner' && method === 'POST') {
       if (member.role !== 'owner' || !group.ownerId.equals(user._id)) throw new HttpError(403, 'Only the current group owner can transfer ownership.');
       const body = await readJson(req);
@@ -844,6 +871,14 @@ async function handleApi(req, res, url) {
       return json(res, 200, { ok: true, song: publicSong(song) });
     }
     if (pathParts.length === 3 && method === 'GET') {
+      if (url.searchParams.get('libraryOnly') === 'true') {
+        const libraryIds = group.librarySongIds || group.songIds || [];
+        const catalogSongs = libraryIds.length
+          ? await database.collection('groupSongs').find({ groupId: group._id, _id: { $in: libraryIds } }).toArray()
+          : [];
+        const songsById = new Map(catalogSongs.map((song) => [song._id.toString(), publicSong(song)]));
+        return json(res, 200, { librarySongs: libraryIds.map((id) => songsById.get(id.toString())).filter(Boolean) });
+      }
       const querySetId = url.searchParams.get('setId');
       const legacyIds = group.songIds || [];
       const sets = group.weeklySets?.length ? group.weeklySets : [{ id: 'legacy', ...currentWeekRange(), name: 'ชุดปัจจุบัน', songIds: legacyIds }];
@@ -870,7 +905,7 @@ async function handleApi(req, res, url) {
         const base = ordered.get(idString) || songSnapshots[idString];
         return base ? { ...base, ...(songSnapshots[idString] || {}), id: idString } : null;
       }).filter(Boolean);
-      return json(res, 200, { group: publicGroup(group), activeSet: { ...selectedSet, songSnapshots }, librarySongs: libraryIds.map((id) => ordered.get(id.toString())).filter(Boolean), songs: setSongs });
+      return json(res, 200, { group: publicGroupSummary(group), activeSet: { ...selectedSet, songSnapshots }, librarySongs: libraryIds.map((id) => ordered.get(id.toString())).filter(Boolean), songs: setSongs });
     }
     if (pathParts[3] === 'sets' && pathParts.length === 5 && method === 'DELETE') {
       requireEditor(member);
@@ -978,6 +1013,7 @@ async function handleApi(req, res, url) {
     if (pathParts[3] === 'setlist' && method === 'PATCH') {
       requireEditor(member);
       const body = await readJson(req);
+      if (setOrderRequest && body.orderOnly !== true) throw new HttpError(400, 'Order-only requests must include orderOnly=true.');
       if (!Array.isArray(body.songIds) || body.songIds.length > 500) throw new HttpError(400, 'Invalid setlist.');
       const setId = String(body.setId || group.activeSetId || 'legacy');
       const sets = group.weeklySets?.length ? group.weeklySets : [{ id: 'legacy', ...currentWeekRange(), name: 'ชุดปัจจุบัน', songIds: group.songIds || [] }];
@@ -1026,9 +1062,10 @@ async function handleApi(req, res, url) {
       if (body.orderOnly !== true) updateFields['weeklySets.$.songSnapshots'] = songSnapshots;
       const result = await database.collection('groups').updateOne({ _id: group._id, weeklySets: { $elemMatch: { id: setId, ...setVersion } } }, { $set: updateFields });
       if (!result.modifiedCount) throw new HttpError(409, 'ชุดนี้มีการเปลี่ยนแปลงจากอุปกรณ์อื่น กรุณาโหลดชุดใหม่แล้วลองอีกครั้ง');
+      notifyGroup(group, { type: 'group.changed', groupId: group._id.toString(), change: body.orderOnly === true ? 'setlist_order' : 'setlist', setId, updatedBy: user._id.toString() });
+      if (body.orderOnly === true) return json(res, 200, { ok: true, setId, songIds: uniqueIds.map((id) => id.toString()) });
       const updatedSets = sets.map((set) => set.id === setId ? { ...set, songIds: uniqueIds, ...(body.orderOnly === true ? {} : { songSnapshots }), updatedAt } : set);
       const updated = { ...group, weeklySets: updatedSets, songIds: group.activeSetId === setId ? uniqueIds : group.songIds, updatedAt: new Date() };
-      notifyGroup(updated, { type: 'group.changed', groupId: group._id.toString(), change: body.orderOnly === true ? 'setlist_order' : 'setlist', setId, updatedBy: user._id.toString() });
       return json(res, 200, { group: publicGroup(updated) });
     }
     if (pathParts[3] === 'members' && pathParts[4] && method === 'PATCH') {
@@ -1065,7 +1102,7 @@ async function handleApi(req, res, url) {
       const body = await readJson(req);
       if (!Array.isArray(body.songs) || body.songs.length > 500) throw new HttpError(400, 'ไฟล์ต้องมีเพลงไม่เกิน 500 รายการ');
       const collection = database.collection('groupSongs');
-      const existingSongs = await collection.find({ groupId: group._id }).toArray();
+      const existingSongs = await collection.find({ groupId: group._id }, { projection: { title: 1, artist: 1 } }).toArray();
       const canonicalByKey = new Map(existingSongs.map((song) => [duplicateSongKey(song.title, song.artist), song]));
       const importedIds = [];
       let duplicatesSkipped = 0;
@@ -1105,10 +1142,7 @@ async function handleApi(req, res, url) {
       const body = await readJson(req);
       const songFields = safeSongInput(body.song);
       if (!songFields.title) throw new HttpError(400, 'Song title is required.');
-      const normalizedTitle = normalizeDuplicateField(songFields.title);
-      const normalizedArtist = normalizeDuplicateField(songFields.artist);
-      const existingSongs = await database.collection('groupSongs').find({ groupId: group._id }, { projection: { title: 1, artist: 1 } }).toArray();
-      const duplicate = existingSongs.find((item) => normalizeDuplicateField(item.title) === normalizedTitle && normalizeDuplicateField(item.artist) === normalizedArtist);
+      const duplicate = await findGroupSongDuplicate(group._id, songFields.title, songFields.artist);
       if (duplicate) throw new HttpError(409, `มีเพลง “${duplicate.title}” ของศิลปินคนนี้อยู่ในกลุ่มแล้ว กรุณาตรวจสอบเพลงเดิมก่อนแชร์`, { duplicateSongId: duplicate._id.toString() });
       const song = { ...songFields, displayKey: songFields.key, duplicateKey: duplicateSongKey(songFields.title, songFields.artist), groupId: group._id, revision: 1, updatedBy: user._id, updatedAt: new Date() };
       try { await database.collection('groupSongs').insertOne(song); }
@@ -1128,8 +1162,7 @@ async function handleApi(req, res, url) {
       const body = await readJson(req);
       const fields = safeSongInput(body.song);
       if (!fields.title) throw new HttpError(400, 'Song title is required.');
-      const catalogSongs = await database.collection('groupSongs').find({ groupId: group._id }).toArray();
-      const duplicate = catalogSongs.find((item) => normalizeDuplicateField(item.title) === normalizeDuplicateField(fields.title) && normalizeDuplicateField(item.artist) === normalizeDuplicateField(fields.artist));
+      const duplicate = await findGroupSongDuplicate(group._id, fields.title, fields.artist);
       const now = new Date();
       let song = duplicate;
       let created = false;
@@ -1209,8 +1242,7 @@ async function handleApi(req, res, url) {
       if (Number(body.expectedRevision) !== Number(song.revision || 1)) throw new HttpError(409, 'This song changed on another device. Reload it before saving.', { song: publicSong(song) });
       const fields = safeSongInput(body.song);
       if (!fields.title) throw new HttpError(400, 'Song title is required.');
-      const existingSongs = await database.collection('groupSongs').find({ groupId: group._id, _id: { $ne: songId } }, { projection: { title: 1, artist: 1 } }).toArray();
-      const duplicate = existingSongs.find((item) => normalizeDuplicateField(item.title) === normalizeDuplicateField(fields.title) && normalizeDuplicateField(item.artist) === normalizeDuplicateField(fields.artist));
+      const duplicate = await findGroupSongDuplicate(group._id, fields.title, fields.artist, songId);
       if (duplicate) throw new HttpError(409, `มีเพลง “${duplicate.title}” ของศิลปินคนนี้อยู่ในกลุ่มแล้ว กรุณาตรวจสอบเพลงเดิมก่อนบันทึก`);
       const updated = { ...song, ...fields, displayKey: fields.key === song.key ? (song.displayKey || fields.key) : fields.key, duplicateKey: duplicateSongKey(fields.title, fields.artist), revision: Number(song.revision || 1) + 1, updatedBy: user._id, updatedAt: new Date() };
       let writeResult;

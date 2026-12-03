@@ -88,6 +88,8 @@ const inFlightGroupOrderWrites = new Map();
 let activeMainTab = 'today';
 let searchScope = 'all';
 let searchRequestToken = 0;
+let searchDebounceTimer = 0;
+const searchDocumentCache = new WeakMap();
 const searchGroupLibraries = new Map();
 const pendingSearchGroupLoads = new Map();
 let groupSongPickerSource = 'group';
@@ -177,6 +179,16 @@ function saveToDb(song) {
     const request = storeSongs('readwrite').put(song);
     request.onsuccess = resolve;
     request.onerror = () => reject(request.error);
+  });
+}
+function saveSongsToDb(songList) {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('songs', 'readwrite');
+    const store = transaction.objectStore('songs');
+    for (const song of songList) store.put(song);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
   });
 }
 function deleteFromDb(id) {
@@ -280,12 +292,26 @@ function clearLocalLibrary() {
   });
 }
 
+function replaceLocalLibraryCache(songList, setlist) {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(['songs', 'setlists'], 'readwrite');
+    const songStore = transaction.objectStore('songs');
+    const setlistStore = transaction.objectStore('setlists');
+    songStore.clear();
+    for (const song of songList) songStore.put(song);
+    setlistStore.clear();
+    setlistStore.put(setlist);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
 async function cacheRemoteLibrary(library) {
-  await clearLocalLibrary();
-  await Promise.all(library.songs.map(saveToDb));
-  todaySetlist = library.todaySetlist || { id: TODAY_SETLIST_ID, name: 'เพลงวันนี้', songIds: [], revision: 0 };
+  const nextSetlist = library.todaySetlist || { id: TODAY_SETLIST_ID, name: 'เพลงวันนี้', songIds: [], revision: 0 };
+  await replaceLocalLibraryCache(library.songs, nextSetlist);
+  todaySetlist = nextSetlist;
   songOrderRevision = Number(library.songOrderRevision || 0);
-  await saveSetlist(todaySetlist);
   songs = library.songs;
 }
 
@@ -316,9 +342,7 @@ async function restoreQueuedLocalChanges() {
     if (item.type === 'setlist') todaySetlist = { ...item.setlist };
   }
   songs = updated.map((song, order) => ({ ...song, order }));
-  await clearLocalLibrary();
-  await Promise.all(songs.map(saveToDb));
-  await saveSetlist(todaySetlist);
+  await replaceLocalLibraryCache(songs, todaySetlist);
 }
 
 async function readCachedLibrary() {
@@ -757,16 +781,21 @@ async function runBulkAction(context, action) {
       await persistTodaySetlist([...(todaySetlist.songIds || []), ...ids.filter((id) => !existing.has(id))]);
     } else if (context === 'personal' && action === 'shareGroup') {
       if (!activeGroup || !canEditActiveGroup() || offlineMode) throw new Error('เลือกกลุ่มและเชื่อมต่ออินเทอร์เน็ตก่อนแชร์เพลง');
-      let added = 0; const failed = [];
-      for (const id of ids) {
-        const song = songs.find((item) => item.id === id);
-        if (!song) continue;
-        try { await api(`/api/groups/${encodeURIComponent(activeGroup.id)}/songs`, { method: 'POST', body: JSON.stringify({ song }) }); added += 1; }
-        catch (error) { failed.push(`${song.title}: ${error.message}`); }
+      const selectedSongs = ids.map((id) => songs.find((song) => song.id === id)).filter(Boolean);
+      const totals = { imported: 0, duplicatesSkipped: 0, invalidSkipped: 0 };
+      for (let index = 0; index < selectedSongs.length; index += 500) {
+        const result = await api(`/api/groups/${encodeURIComponent(activeGroup.id)}/import`, {
+          method: 'POST',
+          body: JSON.stringify({ songs: selectedSongs.slice(index, index + 500) })
+        });
+        totals.imported += Number(result.imported || 0);
+        totals.duplicatesSkipped += Number(result.duplicatesSkipped || 0);
+        totals.invalidSkipped += Number(result.invalidSkipped || 0);
       }
       await loadActiveGroup();
-      if (failed.length) notify(`แชร์สำเร็จ ${added} เพลง · ข้าม ${failed.length} เพลง (อาจซ้ำ)`);
-      else notify(`เพิ่ม ${added} เพลงเข้าคลังกลุ่มแล้ว`);
+      const skipped = totals.duplicatesSkipped + totals.invalidSkipped;
+      if (skipped) notify(`เพิ่ม ${totals.imported} เพลง · ข้าม ${skipped} เพลงที่ซ้ำหรือข้อมูลไม่ครบ`);
+      else notify(`เพิ่ม ${totals.imported} เพลงเข้าคลังกลุ่มแล้ว`);
     } else if (context === 'personal' && action === 'delete') {
       const selectedSongs = songs.filter((song) => bulkSelection.personal.has(song.id));
       if (!await confirmAction({ title: `ลบ ${selectedSongs.length} เพลงจากคลังส่วนตัว?`, message: 'เพลงจะถูกนำออกจากเพลงของฉันและเพลงวันนี้ การลบชุดนี้ไม่กระทบสำเนาที่แชร์เข้ากลุ่มแล้ว', confirmLabel: 'ลบเพลง', danger: true })) return;
@@ -1401,10 +1430,13 @@ async function restoreViewState() {
   restoringViewState = true;
   try {
     if (state.groupId && groups.some((group) => group.id === state.groupId)) {
-      activeGroup = groups.find((group) => group.id === state.groupId);
-      activeWeeklySet = activeGroup.weeklySets?.find((set) => set.id === state.setId && !set.deletedAt) || null;
-      renderGroupPanel();
-      await loadActiveGroup();
+      const alreadyLoaded = activeGroup?.id === state.groupId && activeWeeklySet?.id === state.setId;
+      if (!alreadyLoaded) {
+        activeGroup = groups.find((group) => group.id === state.groupId);
+        activeWeeklySet = activeGroup.weeklySets?.find((set) => set.id === state.setId && !set.deletedAt) || null;
+        renderGroupPanel();
+        await loadActiveGroup();
+      }
     }
     activeMainTab = state.tab;
     setMainTab(state.tab);
@@ -1441,8 +1473,10 @@ async function loadActiveGroup() {
   activeWeeklySet = result.activeSet;
   activeSetSongs = result.songs;
   const snapshot = { id: activeGroup.id, group: activeGroup, songs: sharedSongs, activeSet: activeWeeklySet, setSongs: activeSetSongs, savedAt: Date.now() };
-  await saveGroupSnapshot(snapshot).catch(() => {});
-  await loadGroupSuggestions().catch(() => { groupSuggestions = []; });
+  await Promise.all([
+    saveGroupSnapshot(snapshot).catch(() => {}),
+    loadGroupSuggestions().catch(() => { groupSuggestions = []; })
+  ]);
   renderGroupPanel();
   sendRealtime({ type: 'subscribe', groupId: id });
 }
@@ -2034,11 +2068,10 @@ async function moveSharedSong(songId, delta) {
   await persistGroupSongOrder(ids);
 }
 
-function applyActiveGroupSongOrder(groupId, setId, ids, group = activeGroup) {
-  if (!group || activeGroup?.id !== groupId || activeWeeklySet?.id !== setId) return;
+function applyActiveGroupSongOrder(groupId, setId, ids) {
+  if (!activeGroup || activeGroup.id !== groupId || activeWeeklySet?.id !== setId) return;
   const songsById = new Map(activeSetSongs.map((song) => [song.id, song]));
   activeSetSongs = ids.map((id) => songsById.get(id)).filter(Boolean);
-  if (group) activeGroup = group;
   const selectedSet = activeGroup.weeklySets?.find((set) => set.id === setId) || activeWeeklySet;
   activeWeeklySet = { ...selectedSet, songIds: [...ids] };
   activeGroup = {
@@ -2046,8 +2079,12 @@ function applyActiveGroupSongOrder(groupId, setId, ids, group = activeGroup) {
     weeklySets: (activeGroup.weeklySets || []).map((set) => set.id === setId ? { ...set, songIds: [...ids] } : set),
     ...(activeGroup.activeSetId === setId ? { songIds: [...ids] } : {})
   };
-  renderGroupPanel();
-  saveGroupSnapshot({ id: activeGroup.id, group: activeGroup, songs: sharedSongs, activeSet: activeWeeklySet, setSongs: activeSetSongs, savedAt: Date.now() }).catch(() => {});
+  const count = activeSetSongs.length;
+  const firstSong = activeSetSongs[0]?.title || '';
+  $('groupSetPlayMeta').textContent = `${count} เพลง${firstSong ? ` · เพลงแรก: ${firstSong}` : ' · เพิ่มเพลงเพื่อเริ่มจัดชุด'}`;
+  $('startGroupSetButton').disabled = count === 0;
+  $('startGroupSetButton').title = count ? 'เปิดเพลงแรกและแสดงรายการเพลงชุดนี้' : 'เพิ่มเพลงในชุดก่อนเริ่มเล่น';
+  renderGroupSongs();
 }
 
 async function drainGroupOrderWrites() {
@@ -2058,16 +2095,15 @@ async function drainGroupOrderWrites() {
       pendingGroupOrderWrites.delete(key);
       inFlightGroupOrderWrites.set(key, item);
       try {
-        const result = await api(`/api/groups/${encodeURIComponent(item.groupId)}/setlist`, {
+        await api(`/api/groups/${encodeURIComponent(item.groupId)}/setlist?orderOnly=true`, {
           method: 'PATCH',
           body: JSON.stringify({ songIds: item.songIds, setId: item.setId, orderOnly: true })
         });
         inFlightGroupOrderWrites.delete(key);
         const newer = pendingGroupOrderWrites.get(key);
         if (newer) newer.rollbackIds = [...item.songIds];
-        if (activeGroup?.id === item.groupId && activeWeeklySet?.id === item.setId) {
-          const serverOrder = newer?.songIds || item.songIds;
-          applyActiveGroupSongOrder(item.groupId, item.setId, serverOrder, result.group);
+        if (!newer && activeGroup?.id === item.groupId && activeWeeklySet?.id === item.setId) {
+          saveGroupSnapshot({ id: activeGroup.id, group: activeGroup, songs: sharedSongs, activeSet: activeWeeklySet, setSongs: activeSetSongs, savedAt: Date.now() }).catch(() => {});
         }
       } catch (error) {
         inFlightGroupOrderWrites.delete(key);
@@ -2123,25 +2159,34 @@ function searchSongMatches(song, query) {
   const needle = normalizeSearchValue(query);
   const matches = new Set();
   if (!needle) return matches;
-  if (normalizeSearchValue(song.title).includes(needle)) matches.add('title');
-  if (normalizeSearchValue(song.artist).includes(needle)) matches.add('artist');
+  let document = searchDocumentCache.get(song);
+  if (!document) {
+    const lines = String(song.text || '').split(/\r?\n/);
+    const chordRows = lines.filter((line) => {
+      const tokens = line.trim().split(/\s+/).filter(Boolean);
+      return tokens.length > 0 && !/[\u0E00-\u0E7F]/.test(line) && tokens.every((token) => /^[|,;:/]+$/.test(token) || strictChordToken(token));
+    });
+    const bracketedChords = lines.flatMap((line) => [...line.matchAll(/\[([^\]]+)\]/g)].map((match) => match[1])).filter((chord) => isChordExpression(chord));
+    const chordRowTokens = chordRows.flatMap((line) => line.trim().split(/\s+/)).filter((chord) => isChordExpression(chord) || strictChordToken(chord));
+    const chordTokens = [...bracketedChords, ...chordRowTokens].map(normalizeSearchValue);
+    const lyricText = lines.filter((line) => {
+      if (/^\s*\[[^\]]+\]\s*$/.test(line)) return false;
+      const tokens = line.trim().split(/\s+/).filter(Boolean);
+      return !(tokens.length > 0 && !/[\u0E00-\u0E7F]/.test(line) && tokens.every((token) => /^[|,;:/]+$/.test(token) || strictChordToken(token)));
+    }).map((line) => line.replace(/\[[^\]]+\]/g, ' ')).join(' ');
+    document = {
+      title: normalizeSearchValue(song.title),
+      artist: normalizeSearchValue(song.artist),
+      chords: chordTokens,
+      lyrics: normalizeSearchValue(lyricText)
+    };
+    searchDocumentCache.set(song, document);
+  }
 
-  const lines = String(song.text || '').split(/\r?\n/);
-  const chordRows = lines.filter((line) => {
-    const tokens = line.trim().split(/\s+/).filter(Boolean);
-    return tokens.length > 0 && !/[\u0E00-\u0E7F]/.test(line) && tokens.every((token) => /^[|,;:/]+$/.test(token) || strictChordToken(token));
-  });
-  const bracketedChords = lines.flatMap((line) => [...line.matchAll(/\[([^\]]+)\]/g)].map((match) => match[1])).filter((chord) => isChordExpression(chord));
-  const chordHit = [...bracketedChords, ...chordRows.flatMap((line) => line.trim().split(/\s+/))]
-    .some((chord) => normalizeSearchValue(chord).includes(needle) && (isChordExpression(chord) || strictChordToken(chord)));
-  if (chordHit) matches.add('chord');
-
-  const lyricText = lines.filter((line) => {
-    if (/^\s*\[[^\]]+\]\s*$/.test(line)) return false;
-    const tokens = line.trim().split(/\s+/).filter(Boolean);
-    return !(tokens.length > 0 && !/[\u0E00-\u0E7F]/.test(line) && tokens.every((token) => /^[|,;:/]+$/.test(token) || strictChordToken(token)));
-  }).map((line) => line.replace(/\[[^\]]+\]/g, ' ')).join(' ');
-  if (normalizeSearchValue(lyricText).includes(needle)) matches.add('lyrics');
+  if (document.title.includes(needle)) matches.add('title');
+  if (document.artist.includes(needle)) matches.add('artist');
+  if (document.chords.some((chord) => chord.includes(needle))) matches.add('chord');
+  if (document.lyrics.includes(needle)) matches.add('lyrics');
   return matches;
 }
 
@@ -2165,9 +2210,9 @@ async function loadSearchGroupLibrary(group) {
   if (cached && Date.now() - cached.loadedAt < 30000) return cached.songs;
   if (pendingSearchGroupLoads.has(group.id)) return pendingSearchGroupLoads.get(group.id);
 
-  const loading = api(`/api/groups/${encodeURIComponent(group.id)}`)
+  const loading = api(`/api/groups/${encodeURIComponent(group.id)}?libraryOnly=true`)
     .then((result) => {
-      const library = result.librarySongs || result.songs || [];
+      const library = result.librarySongs || [];
       searchGroupLibraries.set(group.id, { songs: library, loadedAt: Date.now() });
       return library;
     })
@@ -2770,7 +2815,7 @@ async function moveSong(id, delta) {
   if (offlineMode || !navigator.onLine) {
     offlineMode = true;
     await queueOfflineOrder(songs.map((song) => song.id), previousIds, songOrderRevision);
-    await Promise.all(changedSongs.map(saveToDb));
+    await saveSongsToDb(changedSongs);
     setConnectivityBanner(`ออฟไลน์ · แก้ไขในเครื่องได้ · ${(await getSyncQueue()).length} รายการรอซิงก์`);
     renderGroupPanel();
     return;
@@ -2780,17 +2825,17 @@ async function moveSong(id, delta) {
     if (result.offline) {
       offlineMode = true;
       await queueOfflineOrder(songs.map((song) => song.id), previousIds, songOrderRevision);
-      await Promise.all(changedSongs.map(saveToDb));
+      await saveSongsToDb(changedSongs);
       setConnectivityBanner(`ออฟไลน์ · แก้ไขในเครื่องได้ · ${(await getSyncQueue()).length} รายการรอซิงก์`);
       renderGroupPanel();
       return;
     }
-    await Promise.all(changedSongs.map(saveToDb));
+    await saveSongsToDb(changedSongs);
   } catch (error) {
     if (isTransientApiError(error) || error.status === 409) {
       offlineMode = isTransientApiError(error);
       await queueOfflineOrder(songs.map((song) => song.id), previousIds, songOrderRevision);
-      await Promise.all(changedSongs.map(saveToDb));
+      await saveSongsToDb(changedSongs);
       if (error.status === 409) {
         let library = { songs: previous, todaySetlist, songOrderRevision };
         try { library = await api('/api/library'); } catch { /* Keep the last cached snapshot. */ }
@@ -2824,7 +2869,7 @@ async function reorderLibrarySong(songId, targetId, after = false) {
   if (offlineMode || !navigator.onLine) {
     offlineMode = true;
     await queueOfflineOrder(songs.map((item) => item.id), previousIds, songOrderRevision);
-    await Promise.all(changedSongs.map(saveToDb));
+    await saveSongsToDb(changedSongs);
     setConnectivityBanner(`ออฟไลน์ · แก้ไขในเครื่องได้ · ${(await getSyncQueue()).length} รายการรอซิงก์`);
     renderGroupPanel();
     return;
@@ -2834,17 +2879,17 @@ async function reorderLibrarySong(songId, targetId, after = false) {
     if (result.offline) {
       offlineMode = true;
       await queueOfflineOrder(songs.map((item) => item.id), previousIds, songOrderRevision);
-      await Promise.all(changedSongs.map(saveToDb));
+      await saveSongsToDb(changedSongs);
       setConnectivityBanner(`ออฟไลน์ · แก้ไขในเครื่องได้ · ${(await getSyncQueue()).length} รายการรอซิงก์`);
       renderGroupPanel();
       return;
     }
-    await Promise.all(changedSongs.map(saveToDb));
+    await saveSongsToDb(changedSongs);
   } catch (error) {
     if (isTransientApiError(error) || error.status === 409) {
       offlineMode = isTransientApiError(error);
       await queueOfflineOrder(songs.map((item) => item.id), previousIds, songOrderRevision);
-      await Promise.all(changedSongs.map(saveToDb));
+      await saveSongsToDb(changedSongs);
       if (error.status === 409) {
         let library = { songs: previous, todaySetlist, songOrderRevision };
         try { library = await api('/api/library'); } catch { /* Keep the last cached snapshot. */ }
@@ -2858,18 +2903,27 @@ async function reorderLibrarySong(songId, targetId, after = false) {
   renderSongRows();
 }
 
+function renderTodaySetlistChange() {
+  const query = $('searchInput').value.trim();
+  if (query) {
+    renderSearchResults(query);
+    return;
+  }
+  if (activeMainTab === 'personal') renderSongRows();
+  else if (activeMainTab === 'today') renderTodaySongs();
+}
+
 async function persistTodaySetlist(songIds, { orderOnly = false } = {}) {
   if (!authUser) return;
   const previous = { ...todaySetlist };
   const mutationVersion = ++todaySetlistMutationVersion;
   const desired = { ...todaySetlist, songIds: [...songIds] };
   todaySetlist = desired;
-  renderGroupPanel(); renderSongRows();
+  renderTodaySetlistChange();
   if (offlineMode || !navigator.onLine) {
     offlineMode = true;
     await queueOfflineSetlist(songIds, previous);
     setConnectivityBanner(`ออฟไลน์ · แก้ไขในเครื่องได้ · ${(await getSyncQueue()).length} รายการรอซิงก์`);
-    renderGroupPanel(); renderSongRows();
     return;
   }
   try {
@@ -2889,15 +2943,13 @@ async function persistTodaySetlist(songIds, { orderOnly = false } = {}) {
       offlineMode = true;
       await queueOfflineSetlist(songIds, previous);
       setConnectivityBanner(`ออฟไลน์ · แก้ไขในเครื่องได้ · ${(await getSyncQueue()).length} รายการรอซิงก์`);
-      renderGroupPanel(); renderSongRows();
       return;
     }
   } catch (error) {
     if (error.status === 409 && error.payload?.duplicateSongId) {
       if (mutationVersion === todaySetlistMutationVersion) todaySetlist = previous;
       notify(error.message || 'มีเพลงชื่อและศิลปินนี้อยู่ในเพลงวันนี้แล้ว');
-      renderGroupPanel();
-      renderSongRows();
+      renderTodaySetlistChange();
       return;
     }
     if (error.status === 409 && error.payload?.todaySetlist) {
@@ -2925,16 +2977,14 @@ async function persistTodaySetlist(songIds, { orderOnly = false } = {}) {
           todaySetlist = result.todaySetlist;
           await saveSetlist(todaySetlist);
           notify('เพิ่มเพลงแล้ว โดยอัปเดตตามรายการล่าสุด');
-          renderGroupPanel();
-          renderSongRows();
+          renderTodaySetlistChange();
           return;
         }
       } catch (retryError) {
         if (retryError.status === 409 && retryError.payload?.duplicateSongId) {
           if (mutationVersion === todaySetlistMutationVersion) todaySetlist = previous;
           notify(retryError.message || 'มีเพลงชื่อและศิลปินนี้อยู่ในเพลงวันนี้แล้ว');
-          renderGroupPanel();
-          renderSongRows();
+          renderTodaySetlistChange();
           return;
         }
         if (!isTransientApiError(retryError) && retryError.status !== 409) notify(retryError.message || 'บันทึกเพลงวันนี้ไม่สำเร็จ');
@@ -2953,10 +3003,9 @@ async function persistTodaySetlist(songIds, { orderOnly = false } = {}) {
     } else {
       if (mutationVersion === todaySetlistMutationVersion) todaySetlist = previous;
       notify(error.message);
+      renderTodaySetlistChange();
     }
   }
-  if (offlineMode) renderGroupPanel();
-  renderSongRows();
 }
 
 async function deletePersonalSong(song) {
@@ -3575,6 +3624,8 @@ function bindEvents() {
     }
   });
   $('clearSearchButton').addEventListener('click', () => {
+    clearTimeout(searchDebounceTimer);
+    searchRequestToken += 1;
     $('searchInput').value = '';
     searchScope = 'all';
     document.querySelectorAll('[data-search-scope]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.searchScope === 'all')));
@@ -3584,15 +3635,22 @@ function bindEvents() {
   $('searchScopeFilters').addEventListener('click', (event) => {
     const button = event.target.closest('[data-search-scope]');
     if (!button) return;
+    clearTimeout(searchDebounceTimer);
     searchScope = button.dataset.searchScope;
     document.querySelectorAll('[data-search-scope]').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
     renderSearchResults($('searchInput').value.trim());
   });
   $('saveSongButton').addEventListener('click', saveCurrentSong);
   $('searchInput').addEventListener('input', () => {
+    clearTimeout(searchDebounceTimer);
+    searchRequestToken += 1;
     if ($('searchInput').value.trim()) {
       syncSearchVisibility();
-      renderSearchResults($('searchInput').value.trim());
+      $('searchResults').hidden = false;
+      $('searchResults').setAttribute('aria-busy', 'true');
+      $('searchResults').innerHTML = '<div class="search-loading"><span class="search-spinner" aria-hidden="true"></span>กำลังค้นหาในคลังเพลง…</div>';
+      const query = $('searchInput').value.trim();
+      searchDebounceTimer = setTimeout(() => renderSearchResults(query), 140);
     } else renderSongRows();
   });
   ['songTitle', 'songArtist'].forEach((id) => $(id).addEventListener('input', updatePreview));
