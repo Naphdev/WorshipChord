@@ -75,7 +75,8 @@
             <div class="group-heading">
               <div><p class="eyebrow">SHARED WORSHIP SET</p><h2 id="groupHeading">กลุ่มเพลง</h2></div>
               <div id="groupTools" class="group-tools"><select id="groupSelect" aria-label="เลือกกลุ่มเพลง"></select><button class="quiet-button" id="prepareOfflineGroupButton" disabled aria-describedby="groupOfflineHelp" title="บันทึกชุดที่เลือกลงอุปกรณ์นี้เพื่อเปิดอ่านเมื่อไม่มีอินเทอร์เน็ต">บันทึกชุดนี้ไว้ออฟไลน์</button><button class="quiet-button" id="manageGroupButton" hidden>ตั้งค่ากลุ่ม</button><button class="quiet-button" id="createGroupButton">＋ สร้างกลุ่ม</button><button class="quiet-button" id="inviteGroupButton" disabled>เชิญสมาชิก</button></div>
-            </div>
+                   <div id="groupMembers" class="group-members"></div>
+     </div>
             <div id="groupSignInPrompt" class="group-sign-in-prompt" hidden><div><strong>เข้าสู่ระบบเพื่อใช้เพลงกลุ่ม</strong><p>สร้างกลุ่มหรือเข้าร่วมกลุ่ม เพื่อจัดชุดเพลงและแชร์กับทีม</p></div><button id="groupSignInButton" class="primary-button" type="button">เข้าสู่ระบบ / สมัครสมาชิก</button></div>
             <div id="weeklySetTools" class="weekly-set-tools" hidden>
               <label><span id="weeklySetSelectLabel">เลือกชุดเล่น</span><select id="weeklySetSelect" aria-label="เลือกชุดเพลงตามวันที่เล่น"></select><span id="weeklySetSelectHelp" class="hint">ชุดเก่าที่เล่นแล้วอยู่ใน “ชุดย้อนหลัง”</span></label>
@@ -99,7 +100,6 @@
             <p id="groupOfflineStatus" class="group-offline-status" role="status" hidden></p>
             <p id="groupEmptyState" class="group-empty">สร้างกลุ่มเพื่อแชร์เพลงและลำดับเพลงกับทีมแบบเรียลไทม์</p>
             <p id="groupDropHint" class="group-drop-hint" hidden>ลากเพลงจากคลังส่วนตัวมาวาง เพื่อเพิ่มเพลงเข้าคลังกลุ่ม</p>
-            <div id="groupMembers" class="group-members"></div>
             <div id="weeklySongsHeading" class="weekly-songs-heading"><div><h3 id="weeklySetHeading" class="group-list-heading">เพลงในชุดสัปดาห์นี้</h3><button id="editWeeklyServiceDateButton" class="text-button" type="button" hidden>แก้วัน / ชื่อชุด</button><button id="trashWeeklySetButton" class="text-button danger-text-button" type="button" hidden>ย้ายชุดนี้ไปถังขยะ</button></div><button id="addGroupSongButton" class="primary-button" type="button" hidden>＋ เพิ่มเพลงในชุด</button></div>
             <div id="groupSetBulkToolbar" class="bulk-toolbar" data-bulk-context="groupSet" hidden></div>
             <div id="groupSongList" class="group-song-list" aria-live="polite"></div>
@@ -125,6 +125,7 @@
               </div>
               <p id="groupSongPickerHelp" class="hint">เลือกเพลงที่แชร์ไว้ในคลังกลุ่ม เพื่อเพิ่มลงชุดนี้</p>
               <label class="search-box"><span aria-hidden="true">⌕</span><input id="groupSongPickerSearch" type="search" placeholder="ค้นเพลงในคลังกลุ่ม" /></label>
+              <button id="createSongForGroupSetButton" class="quiet-button create-song-for-set-button" type="button">＋ สร้างเพลงใหม่แล้วเพิ่มลงชุดนี้</button>
               <p id="groupSongPickerEmpty" class="group-empty" hidden></p><div id="groupSongPickerList" class="group-song-list"></div>
             </dialog>
           </section>
@@ -299,6 +300,6 @@
         <div class="dialog-actions"><button id="confirmCancelButton" type="button" class="quiet-button">ยกเลิก</button><button id="confirmAcceptButton" type="button" class="primary-button">ยืนยัน</button></div>
       </dialog>
     </div>
-    <script src="/app.js?v=reader-navigation-titles-1" defer></script>
+    <script src="/app.js?v=create-song-from-set-picker-1" defer></script>
   </body>
 </html>

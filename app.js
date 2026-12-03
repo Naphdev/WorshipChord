@@ -73,6 +73,7 @@ let offlineMode = false;
 let previousFormatText = null;
 let pendingBackupImport = null;
 let pendingBackupTarget = { type: 'personal', groupId: null };
+let pendingGroupSetSongCreation = null;
 const READER_PREFS_KEY = 'worshipchord.readerPreferences.v1';
 const VIEW_STATE_KEY = 'worshipchord.viewState.v1';
 let songOrderRevision = 0;
@@ -1384,6 +1385,9 @@ function renderGroupSongPicker() {
   document.querySelectorAll('[data-picker-source]').forEach((button) => button.setAttribute('aria-selected', String(button.dataset.pickerSource === groupSongPickerSource)));
   const personalSource = groupSongPickerSource === 'personal';
   const canSuggest = activeGroupRole() === 'viewer';
+  $('createSongForGroupSetButton').disabled = offlineMode;
+  $('createSongForGroupSetButton').title = offlineMode ? 'เชื่อมต่ออินเทอร์เน็ตเพื่อเพิ่มเพลงเข้ากลุ่ม' : '';
+  $('createSongForGroupSetButton').textContent = canSuggest ? '＋ สร้างเพลงใหม่แล้วส่งคำขอ' : '＋ สร้างเพลงใหม่แล้วเพิ่มลงชุดนี้';
   document.querySelector('[data-picker-source="group"]').hidden = canSuggest;
   document.querySelector('[data-picker-source="personal"]').hidden = false;
   document.querySelector('.song-picker-sources').classList.toggle('single-source', canSuggest);
@@ -1431,6 +1435,22 @@ async function importPersonalSongToWeek(songId) {
     else { renderGroupSongPicker(); notify(error.message || 'เพิ่มเพลงลงชุดไม่สำเร็จ'); }
   }
   if (!personalSource && available.length === 0 && activeGroupRole() === 'viewer') $('groupSongPickerEmpty').textContent = 'สมาชิกที่ดูอย่างเดียวส่งคำขอเพลงได้จากแท็บ “เพลงของฉัน”';
+}
+
+async function finishPendingGroupSetSongCreation(song) {
+  const pending = pendingGroupSetSongCreation;
+  if (!pending) return;
+  pendingGroupSetSongCreation = null;
+  $('saveSongButton').textContent = 'บันทึกเพลง';
+  if (activeGroup?.id !== pending.groupId || activeWeeklySet?.id !== pending.setId) {
+    notify('บันทึกเพลงไว้ในคลังส่วนตัวแล้ว แต่ชุดปลายทางเปลี่ยนไป กรุณาเลือกชุดแล้วเพิ่มเพลงอีกครั้ง');
+    return;
+  }
+  if (pending.viewer) {
+    await submitSongSuggestion(song);
+    return;
+  }
+  await importPersonalSongToWeek(song.id);
 }
 
 async function loadGroups(preferredId = activeGroup?.id) {
@@ -2771,6 +2791,11 @@ async function saveCurrentSong() {
         setConnectivityBanner(`ออฟไลน์ · แก้ไขในเครื่องได้ · ${queue.length} รายการรอซิงก์`);
         renderGroupPanel();
         renderSongRows();
+        if (pendingGroupSetSongCreation) {
+          pendingGroupSetSongCreation = null;
+          notify('บันทึกเพลงไว้ในเครื่องแล้ว · เชื่อมต่ออินเทอร์เน็ตแล้วค่อยเพิ่มลงชุดกลุ่ม');
+          return;
+        }
         notify('บันทึกเพลงไว้ในเครื่องแล้ว รอซิงก์เมื่อออนไลน์');
         return;
       }
@@ -2784,9 +2809,13 @@ async function saveCurrentSong() {
         songs = await getAllSongs();
         renderSongRows();
         notify('บันทึกเพลงส่วนตัวในบัญชีแล้ว');
+        await finishPendingGroupSetSongCreation(currentSong);
       } catch (error) {
-        if (error.payload?.duplicateSongId) { notify(error.message || 'มีเพลงชื่อและศิลปินนี้อยู่ในเพลงของฉันแล้ว'); return; }
+        if (error.payload?.duplicateSongId) { pendingGroupSetSongCreation = null; $('saveSongButton').textContent = 'บันทึกเพลง'; notify(error.message || 'มีเพลงชื่อและศิลปินนี้อยู่ในเพลงของฉันแล้ว'); return; }
         if (!isTransientApiError(error) && error.status !== 409) throw error;
+        const pendingSetAdd = pendingGroupSetSongCreation;
+        pendingGroupSetSongCreation = null;
+        $('saveSongButton').textContent = 'บันทึกเพลง';
         offlineMode = isTransientApiError(error);
         const previous = currentSong?.revision ? { ...currentSong } : null;
         currentSong = await saveOfflineSong(song, previous);
@@ -2803,7 +2832,7 @@ async function saveCurrentSong() {
           const queue = await getSyncQueue();
           setConnectivityBanner(`ออฟไลน์ · แก้ไขในเครื่องได้ · ${queue.length} รายการรอซิงก์`);
           renderGroupPanel();
-          notify('บันทึกไว้ในเครื่องแล้ว รอซิงก์เมื่อออนไลน์');
+          notify(pendingSetAdd ? 'บันทึกเพลงไว้ในเครื่องแล้ว · เชื่อมต่ออินเทอร์เน็ตแล้วค่อยเพิ่มลงชุดกลุ่ม' : 'บันทึกไว้ในเครื่องแล้ว รอซิงก์เมื่อออนไลน์');
         }
         renderSongRows();
       }
@@ -3520,6 +3549,14 @@ function bindEvents() {
     await addLibrarySongToWeek(groupButton.dataset.addToWeek);
     renderGroupSongPicker();
   });
+  $('createSongForGroupSetButton').addEventListener('click', () => {
+    if (!activeGroup || !activeWeeklySet || offlineMode) { notify('เลือกชุดและเชื่อมต่ออินเทอร์เน็ตก่อนสร้างเพลง'); return; }
+    const viewer = activeGroupRole() === 'viewer';
+    $('groupSongPickerDialog').close();
+    pendingGroupSetSongCreation = { groupId: activeGroup.id, setId: activeWeeklySet.id, viewer };
+    openEditor(makeBlankSong());
+    $('saveSongButton').textContent = viewer ? 'บันทึกเพลงและส่งคำขอ' : 'บันทึกและเพิ่มลงชุดนี้';
+  });
   $('prepareOfflineGroupButton').addEventListener('click', prepareActiveGroupOffline);
   $('inviteGroupButton').addEventListener('click', () => {
     if (!activeGroup || !activeGroupRole() || offlineMode) return;
@@ -3611,7 +3648,7 @@ function bindEvents() {
     const opener = event.target.closest('[data-open-group]');
     if (opener) openReader(activeSetSongs.find((song) => song.id === opener.dataset.openGroup) || sharedSongs.find((song) => song.id === opener.dataset.openGroup), 'group');
   });
-  $('backButton').addEventListener('click', () => { showView('library'); renderSongRows(); });
+  $('backButton').addEventListener('click', () => { pendingGroupSetSongCreation = null; showView('library'); renderSongRows(); });
   $('readerBackButton').addEventListener('click', () => showView('library'));
   $('readerEditButton').addEventListener('click', () => openEditor(currentSong, ['group', 'groupLibrary'].includes(readerContext) ? activeGroup?.id : null, readerContext === 'group' ? activeWeeklySet?.id : null));
   $('readerPrevButton').addEventListener('click', () => navigateReader(-1));
