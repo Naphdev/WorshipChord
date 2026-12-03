@@ -1037,6 +1037,21 @@ function transposeChordExpression(value, shift, targetKey) {
   });
 }
 
+function chordSequenceContent(line) {
+  return String(line || '').replace(/\s*(?:\(\s*\d+\s*x\s*\)|\*\s*\d+)\s*$/i, '').trim();
+}
+
+function isSafeChordSequenceLine(line) {
+  return !/[\u0E00-\u0E7F]/.test(line) && isChordExpression(chordSequenceContent(line));
+}
+
+function findAmbiguousChordPatternLines(text) {
+  return String(text || '').split(/\r?\n/).map((line, index) => ({ line, number: index + 1 }))
+    .filter(({ line }) => !/[\u0E00-\u0E7F]/.test(line) && /[()|]/.test(line)
+      && (line.match(CHORD_EXPRESSION_PATTERN) || []).some((token) => strictChordToken(token))
+      && !isSafeChordSequenceLine(line));
+}
+
 function transposeSongText(song, targetKey = song?.key || 'C') {
   if (!song) return '';
   const shift = (keyIndex(targetKey) - keyIndex(song.key || 'C') + 12) % 12;
@@ -1055,10 +1070,7 @@ function transposeSongText(song, targetKey = song?.key || 'C') {
     }
     // Older imported songs may have an untagged chord-only row (for example "G C").
     // Transpose those rows too, but never scan ordinary lyrics for chord letters.
-    const plainTokens = line.trim().split(/\s+/).filter(Boolean);
-    const plainChordRow = !line.includes('[') && !/[\u0E00-\u0E7F]/.test(line) && plainTokens.length > 0
-      && plainTokens.some(isChordExpression)
-      && plainTokens.every((token) => isChordExpression(token) || /^[|,;:/]+$/.test(token));
+    const plainChordRow = !line.includes('[') && isSafeChordSequenceLine(line);
     if (plainChordRow) return transposeChordExpression(line, shift, targetKey);
 
     return line.replace(/\[([^\]]+)\]/g, (whole, value) => {
@@ -2839,6 +2851,14 @@ function updatePreview() {
   const song = readEditor();
   updateSourceKeyStatus();
   renderChordContent($('songPreview'), song, $('keySelect').value);
+  const uncertainPatterns = findAmbiguousChordPatternLines(song.text);
+  const patternWarning = $('patternWarning');
+  if (patternWarning) {
+    patternWarning.hidden = uncertainPatterns.length === 0;
+    patternWarning.textContent = uncertainPatterns.length
+      ? `ตรวจรูปแบบคอร์ดบรรทัด ${uncertainPatterns.map(({ number }) => number).join(', ')} ก่อนเปลี่ยนคีย์`
+      : '';
+  }
   applyCompactText($('songPreview'), Number($('fontSizeRange').value), Number($('lineSpacingRange').value), $('previewFitButton').getAttribute('aria-pressed') === 'true');
 }
 

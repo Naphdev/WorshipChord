@@ -283,6 +283,12 @@ button:disabled{cursor:not-allowed}
 #readerNextButton:disabled{background:#f3f2ed;border-color:#e8e6df;color:#b4b6ae}
 @media(max-width:800px){.app-shell{padding-inline:18px}.library-layout{margin:26px auto}.today-panel,.group-panel{padding:12px}}
 @media(max-width:520px){.app-shell{padding-inline:14px}.library-heading{align-items:flex-start}.library-heading>.local-badge{align-self:flex-start}.main-view-tabs [role=tab]{min-height:56px}.today-heading-actions{justify-content:flex-start;width:100%;margin:8px 0 0}.today-count{margin-right:auto}.group-set-play-card{align-items:stretch;flex-direction:column;gap:12px;padding:14px}.group-set-play-card>.primary-button{width:100%}.personal-library-heading{align-items:flex-start;gap:10px}.personal-library-heading>.primary-button{flex:none;padding-inline:10px}.reader-nav{gap:8px;margin-top:10px}.reader-nav-button{width:38px;height:38px;min-height:38px}.reader-nav-button svg{width:18px;height:18px}.reader-tools{gap:7px}.app-dialog{padding:16px}.app-dialog .dialog-heading{top:-16px}}
+
+/* Let the setlist itself scroll on touch screens while keeping its heading visible. */
+.reader-queue{min-height:0;overflow:hidden}
+.reader-queue-list{min-height:0;max-height:calc(100dvh - 190px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-gutter:stable}
+@media(max-width:720px){.reader-queue-list{max-height:calc(38dvh - 58px)}}
+@media(max-width:520px){.reader-queue-list{max-height:calc(42dvh - 58px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
 
 .create-song-for-set-button{width:100%;min-height:44px;margin:9px 0;padding:10px 12px;border:1px dashed #a9c7b0;background:#f3f8f2;color:var(--green-dark);font-weight:600}.create-song-for-set-button:hover:not(:disabled){border-style:solid;background:#eaf3eb}.create-song-for-set-button:disabled{opacity:.55}
