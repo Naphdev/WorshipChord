@@ -1006,10 +1006,14 @@ function transposeSongText(song, targetKey = song?.key || 'C') {
     // Chord lists after section labels (e.g. "INTRO: | A | F#m | E | D |")
     // are plain text rather than [chord] tokens. Only transpose when every
     // non-chord character in the labeled suffix is a list separator.
-    const labeledList = /^(\s*(?:intro|midtro|interlude|ending|outro|bridge|tag|verse\s*\d*|pre[-\s]?chorus|chorus|post[-\s]?chorus|vamp|refrain|instrumental)\s*:\s*)(.*)$/i.exec(line);
+    const labeledList = /^(\s*(?:intro|midtro|interlude|ending|outro|solo|bridge|tag|verse\s*\d*|pre[-\s]?chorus|chorus|post[-\s]?chorus|vamp|refrain|instrumental)(?:\s*:\s*|\s+\|\s*))(.*)$/i.exec(line);
     if (labeledList) {
       const suffix = labeledList[2];
-      if (isChordExpression(suffix)) return labeledList[1] + transposeChordExpression(suffix, shift, targetKey);
+      const repeatCount = /(\s*(?:\(\s*\d+\s*\)|\*\s*\d+)\s*)$/.exec(suffix);
+      const chordList = repeatCount ? suffix.slice(0, repeatCount.index) : suffix;
+      if (isChordExpression(chordList)) {
+        return labeledList[1] + transposeChordExpression(chordList, shift, targetKey) + (repeatCount?.[1] || '');
+      }
     }
     // Older imported songs may have an untagged chord-only row (for example "G C").
     // Transpose those rows too, but never scan ordinary lyrics for chord letters.
