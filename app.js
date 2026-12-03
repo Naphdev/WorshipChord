@@ -2851,6 +2851,7 @@ function renderReaderQueue() {
   const queue = readerContextSongs();
   readerSongIds = queue.map((song) => song.id);
   const index = readerSongIds.indexOf(currentSong?.id);
+  const previousSong = index > 0 ? queue[index - 1] : null;
   const nextSong = index >= 0 ? queue[index + 1] : null;
   $('readerQueueToggle').hidden = queue.length === 0;
   $('readerQueueSummary').textContent = index < 0

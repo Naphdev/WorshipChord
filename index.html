@@ -183,14 +183,14 @@
         </section>
 
         <section id="readerView" class="reader-view" hidden>
-          <div class="reader-topbar"><button id="readerBackButton" class="back-button">← <span>รายการเพลง</span></button><div class="reader-nav"><button id="readerPrevButton" class="quiet-button" aria-label="เพลงก่อนหน้า">← ก่อนหน้า</button><span id="readerSetPosition" class="reader-position"></span><button id="readerNextButton" class="quiet-button" aria-label="เพลงถัดไป">ถัดไป →</button></div><div class="reader-top-actions"><button id="readerQueueToggle" class="quiet-button reader-queue-toggle" aria-expanded="false" aria-controls="readerSetlist">เพลงในชุด</button><button id="readerEditButton" class="quiet-button">แก้ไข</button></div></div>
+          <div class="reader-topbar"><button id="readerBackButton" class="back-button">← <span>รายการเพลง</span></button><div class="reader-top-actions"><button id="readerQueueToggle" class="quiet-button reader-queue-toggle" aria-expanded="false" aria-controls="readerSetlist">เพลงในชุด</button><button id="readerEditButton" class="quiet-button">แก้ไข</button></div></div>
           <div class="reader-layout">
             <aside id="readerSetlist" class="reader-queue" aria-label="รายการเพลงในชุด">
               <div class="reader-queue-heading"><span class="eyebrow">SETLIST</span><strong id="readerQueueSummary">รายการเพลง</strong></div>
               <ol id="readerQueue" class="reader-queue-list" aria-label="เพลงทั้งหมดในชุด"></ol>
             </aside>
           <div class="reader-card">
-            <div class="reader-song-heading"><div><p class="eyebrow" id="readerArtist"></p><h1 id="readerTitle"></h1></div><div class="reader-tools"><label class="key-control"><span id="readerKeyLabel">คีย์แสดงผล</span><select id="readerKeySelect" aria-label="เลือกคีย์แสดงผล"></select></label><button id="readerSourceKeyButton" class="quiet-button" title="กลับไปคีย์ต้นฉบับ">คีย์ต้นฉบับ</button><button id="readerFitButton" class="quiet-button" aria-pressed="false" title="ลดขนาดตัวอักษรและระยะห่าง เพื่อให้เห็นเนื้อหาได้มากขึ้น">จัดรูปแบบ</button><button id="readerColumnsButton" class="quiet-button" aria-pressed="false">สองคอลัมน์</button><label class="spacing-control"><span>ก</span><input id="readerFontSize" type="range" min="14" max="28" value="20" /><span class="large-a">ก</span></label><label class="line-control">บรรทัด <input id="readerLineSpacing" type="range" min="12" max="21" value="17" /></label></div></div>
+            <div class="reader-song-heading"><div><p class="eyebrow" id="readerArtist"></p><h1 id="readerTitle"></h1><div class="reader-nav"><button id="readerPrevButton" class="reader-nav-button" aria-label="เพลงก่อนหน้า"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span id="readerSetPosition" class="reader-position"></span><button id="readerNextButton" class="reader-nav-button" aria-label="เพลงถัดไป"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div></div><div class="reader-tools"><label class="key-control"><span id="readerKeyLabel">คีย์แสดงผล</span><select id="readerKeySelect" aria-label="เลือกคีย์แสดงผล"></select></label><button id="readerSourceKeyButton" class="quiet-button" title="กลับไปคีย์ต้นฉบับ">คีย์ต้นฉบับ</button><button id="readerFitButton" class="quiet-button" aria-pressed="false" title="ลดขนาดตัวอักษรและระยะห่าง เพื่อให้เห็นเนื้อหาได้มากขึ้น">จัดรูปแบบ</button><button id="readerColumnsButton" class="quiet-button" aria-pressed="false">สองคอลัมน์</button><label class="spacing-control"><span>ก</span><input id="readerFontSize" type="range" min="14" max="28" value="20" /><span class="large-a">ก</span></label><label class="line-control">บรรทัด <input id="readerLineSpacing" type="range" min="12" max="21" value="17" /></label></div></div>
             <p id="readerKeyScopeHint" class="reader-key-scope-hint" role="status"></p>
             <p id="readerSourceKeyWarning" class="key-warning" role="status" hidden>คีย์ต้นฉบับยังไม่ยืนยัน · หากเปลี่ยนคีย์แล้วคอร์ดเพี้ยน ให้ผู้แก้ไขตรวจคีย์ในคลังเพลงกลุ่ม</p>
             <div id="readerChords" class="reader-chords"></div>
@@ -299,6 +299,6 @@
         <div class="dialog-actions"><button id="confirmCancelButton" type="button" class="quiet-button">ยกเลิก</button><button id="confirmAcceptButton" type="button" class="primary-button">ยืนยัน</button></div>
       </dialog>
     </div>
-    <script src="/app.js?v=key-change-performance-1" defer></script>
+    <script src="/app.js?v=reader-navigation-titles-1" defer></script>
   </body>
 </html>
