@@ -3,7 +3,9 @@ const DB_VERSION = 4;
 const TODAY_SETLIST_ID = 'today';
 const API_BASE = String(window.WORSHIPCHORD_CONFIG?.apiBase || '').replace(/\/+$/, '');
 const LAST_USER_KEY = `${DB_NAME}-last-user`;
-const KEY_NAMES = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
+const MAJOR_KEY_NAMES = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
+const MINOR_KEY_NAMES = ['Cm', 'C#m', 'Dbm', 'Dm', 'D#m', 'Ebm', 'Em', 'Fm', 'F#m', 'Gbm', 'Gm', 'G#m', 'Abm', 'Am', 'A#m', 'Bbm', 'Bm'];
+const KEY_NAMES = [...MAJOR_KEY_NAMES, ...MINOR_KEY_NAMES];
 const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 const STRICT_CHORD_PATTERN = /^[A-G](?:#|b)?(?:(?:maj|min|m|dim|aug|sus2|sus4|sus|add)(?:\d{1,2})?|\d{1,2}(?:sus2|sus4|sus|add\d{1,2})?|-)?(?:\/[A-G](?:#|b)?)?$/;
@@ -726,8 +728,8 @@ async function refreshPersonalLibraryRealtime() {
     readerSongIds = (readerContext === 'today' ? todaySongs() : songs).map((song) => song.id);
     $('readerTitle').textContent = updatedSong.title || 'เพลงไม่มีชื่อ';
     $('readerArtist').textContent = updatedSong.artist || 'WORSHIP SONG';
-    keyOptions($('readerKeySelect'), displayKey || updatedSong.key || 'C');
-    renderChordContent($('readerChords'), updatedSong, $('readerKeySelect').value);
+      keyOptionsForSong($('readerKeySelect'), updatedSong, displayKey || updatedSong.key || 'C');
+      renderChordContent($('readerChords'), updatedSong, $('readerKeySelect').value);
     renderReaderPosition();
     renderReaderQueue();
   }
@@ -943,7 +945,7 @@ function escapeHtml(text) {
 }
 
 function keyIndex(value) {
-  const normalized = String(value || 'C').replace('♯', '#').replace('♭', 'b');
+  const normalized = String(value || 'C').replace('♯', '#').replace('♭', 'b').replace(/m$/i, '');
   const names = [...SHARP_NAMES, ...FLAT_NAMES];
   const index = names.indexOf(normalized);
   return index < 0 ? 0 : index % 12;
@@ -968,8 +970,9 @@ function transposeChord(chord, shift, targetKey = 'C') {
   if (!root) return chord;
   let suffix = match[2];
   let bass = '';
-  const preferFlatsFor = (note) => FLAT_SPELLING_KEYS.has(targetKey)
-    || (!SHARP_SPELLING_KEYS.has(targetKey) && shift === 0 && note.includes('b'));
+  const targetRootKey = String(targetKey || 'C').replace(/m$/i, '');
+  const preferFlatsFor = (note) => FLAT_SPELLING_KEYS.has(targetRootKey)
+    || (!SHARP_SPELLING_KEYS.has(targetRootKey) && shift === 0 && note.includes('b'));
   const slash = /^(.*)\/([A-G][#b]?)$/.exec(suffix);
   if (slash) {
     suffix = slash[1];
@@ -1132,13 +1135,27 @@ function chordHtml(text) {
   return escapeHtml(text).replace(/\[([^\]]+)\]/g, '<span class="chord-token">[$1]</span>');
 }
 
-function keyOptionsMarkup(value = 'C') {
-  return KEY_NAMES.map((name) => `<option value="${name}" ${name === value ? 'selected' : ''}>${name}</option>`).join('');
+function keyMode(value = 'C') { return /m$/i.test(String(value || 'C')) ? 'minor' : 'major'; }
+
+function keyOptionsMarkup(value = 'C', mode = 'all') {
+  const options = (keys) => keys.map((name) => `<option value="${name}" ${name === value ? 'selected' : ''}>${name}</option>`).join('');
+  if (mode === 'minor') return `<optgroup label="ไมเนอร์">${options(MINOR_KEY_NAMES)}</optgroup>`;
+  if (mode === 'major') return `<optgroup label="เมเจอร์">${options(MAJOR_KEY_NAMES)}</optgroup>`;
+  return `<optgroup label="เมเจอร์">${options(MAJOR_KEY_NAMES)}</optgroup><optgroup label="ไมเนอร์">${options(MINOR_KEY_NAMES)}</optgroup>`;
 }
 
-function keyOptions(select, value = 'C') {
-  select.innerHTML = keyOptionsMarkup(value);
-  select.title = 'เลือกชื่อคีย์ที่ต้องการ เช่น A# หรือ Bb (เสียงเดียวกัน แต่สะกดต่างกัน)';
+function keyOptions(select, value = 'C', mode = 'all') {
+  const availableKeys = mode === 'minor' ? MINOR_KEY_NAMES : mode === 'major' ? MAJOR_KEY_NAMES : KEY_NAMES;
+  if (!availableKeys.includes(value)) value = availableKeys[0] || 'C';
+  select.innerHTML = keyOptionsMarkup(value, mode);
+  select.title = 'เลือกคีย์ เช่น A# หรือ Bb และ Am หรือ Bbm (เสียงเท่ากันอาจสะกดต่างกัน)';
+}
+
+function keyOptionsForSong(select, song, displayKey = song?.displayKey || song?.key || 'C') {
+  const mode = song?.sourceKeyConfirmed === true ? keyMode(song.key) : 'all';
+  const selectedKey = mode !== 'all' && keyMode(displayKey) !== mode ? (song?.key || 'C') : displayKey;
+  keyOptions(select, selectedKey, mode);
+  return selectedKey;
 }
 
 function activeGroupRole() {
@@ -1371,7 +1388,7 @@ function renderGroupSuggestions() {
   $('groupSuggestionList').innerHTML = groupSuggestions.map((suggestion) => {
     const song = suggestion.song || {};
     const estimate = suggestSourceKey(song.text);
-    const suggested = estimate?.key.replace(/m$/, '') || song.key || 'C';
+    const suggested = estimate?.key || song.key || 'C';
     const options = keyOptionsMarkup(suggested);
     return `<article class="group-suggestion-row"><div class="suggestion-heading"><strong>${escapeHtml(song.title || 'เพลงไม่มีชื่อ')}</strong><span>เสนอโดย ${escapeHtml(suggestion.suggestedByName || 'สมาชิก')}</span></div><small>${escapeHtml(song.artist || 'ไม่ระบุศิลปิน')} · คีย์ที่ระบุ ${escapeHtml(song.key || 'C')} · ยังไม่ยืนยัน</small><details><summary>ตรวจเนื้อเพลงและคอร์ด</summary><pre>${escapeHtml(song.text || 'ไม่มีเนื้อเพลงแนบ')}</pre></details>${estimate ? `<p class="hint">จากคอร์ดอาจเป็น ${escapeHtml(estimate.key)} · ความชัดเจน${escapeHtml(estimate.clarity)} · คำแนะนำเท่านั้น</p>` : ''}<label class="suggestion-key-label">ยืนยันคีย์ต้นฉบับ<select data-review-key="${escapeHtml(suggestion.id)}">${options}</select></label><div class="group-song-actions"><button class="primary-button" data-review-suggestion="approve" data-id="${escapeHtml(suggestion.id)}">ยืนยันคีย์และเพิ่มเข้าคลัง</button><button class="quiet-button" data-review-suggestion="reject" data-id="${escapeHtml(suggestion.id)}">ปฏิเสธ</button></div></article>`;
   }).join('');
@@ -1846,7 +1863,7 @@ function syncGroupSongInReader(songId) {
   $('readerArtist').textContent = updated.artist || 'WORSHIP SONG';
   $('readerEditButton').hidden = !canEditActiveGroup() || offlineMode;
   setReaderKeyGuidance(readerContext);
-  keyOptions($('readerKeySelect'), updated.displayKey || updated.key || 'C');
+  keyOptionsForSong($('readerKeySelect'), updated, updated.displayKey || updated.key || 'C');
   renderChordContent($('readerChords'), updated, $('readerKeySelect').value);
   renderReaderQueue();
 }
@@ -2559,13 +2576,19 @@ function setFitLayout(container, fit, columns) {
     let cutAt = Math.ceil(blocks.length / 2);
     let bestDifference = Number.POSITIVE_INFINITY;
     let leftHeight = 0;
+    const isStanzaBoundary = (index) => blocks[index].isHeading
+      || [...blocks[index - 1].node.querySelectorAll('.song-line')].every((line) => !line.textContent.trim());
     for (let index = 1; index < blocks.length; index += 1) {
       leftHeight += blocks[index - 1].weight;
+      if (!isStanzaBoundary(index)) continue;
       if (blocks[index - 1].isHeading) continue;
       const repeatsHeading = blocks[index - 1].sectionId > 0 && blocks[index - 1].sectionId === blocks[index].sectionId;
       const difference = Math.abs(totalHeight - leftHeight * 2) + (repeatsHeading ? blocks[index - 1].heading?.querySelectorAll('.song-line').length || 1 : 0);
       if (difference < bestDifference) { bestDifference = difference; cutAt = index; }
     }
+    // If the song has no safe stanza boundary, keep it in one column rather
+    // than splitting a verse just to make both columns the same height.
+    if (!Number.isFinite(bestDifference)) return;
 
     const wrapper = document.createElement('div');
     wrapper.className = 'song-columns';
@@ -2697,7 +2720,7 @@ function openEditor(song = makeBlankSong(), groupId = null, setId = null) {
   $('songArtist').value = song.artist || '';
   $('chordText').value = song.text || '';
   keyOptions($('sourceKeySelect'), song.key || 'C');
-  keyOptions($('keySelect'), song.key || 'C');
+  keyOptions($('keySelect'), song.key || 'C', editorSourceKeyConfirmed ? keyMode(song.key) : 'all');
   updateSourceKeyStatus();
   $('fontSizeRange').value = '16';
   $('lineSpacingRange').value = '16';
@@ -2733,6 +2756,26 @@ function renderChordContent(target, song, key) {
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i];
       if (isSection(line)) { body.push(`<div class="song-pair section-pair">${renderLine(line, 'section-line')}</div>`); continue; }
+      if (isChordRow(line)) {
+        let chordEnd = i;
+        while (chordEnd + 1 < lines.length && isChordRow(lines[chordEnd + 1])) chordEnd += 1;
+        if (chordEnd > i) {
+          let lyricEnd = chordEnd + 1;
+          while (lyricEnd < lines.length && lines[lyricEnd].trim() && !isSection(lines[lyricEnd]) && !isChordRow(lines[lyricEnd])) lyricEnd += 1;
+          const chordCount = chordEnd - i + 1;
+          const lyricCount = lyricEnd - chordEnd - 1;
+          // Consecutive chord rows followed by multiple lyric rows usually
+          // form aligned pairs. Keep each chord row with its lyric row instead
+          // of assigning every chord row to the first lyric line.
+          if (lyricCount >= chordCount) {
+            for (let pair = 0; pair < chordCount; pair += 1) {
+              body.push(`<div class="song-pair">${renderLine(lines[i + pair])}${renderLine(lines[chordEnd + 1 + pair])}</div>`);
+            }
+            i = chordEnd + chordCount;
+            continue;
+          }
+        }
+      }
       if (isChordRow(line) && lines[i + 1]?.trim() && !isSection(lines[i + 1])) {
         body.push(`<div class="song-pair">${renderLine(line)}${renderLine(lines[++i])}</div>`);
       } else body.push(`<div class="song-pair">${renderLine(line)}</div>`);
@@ -2857,12 +2900,12 @@ function openReader(song, context = 'library') {
   $('readerTitle').textContent = song.title || 'เพลงไม่มีชื่อ';
   $('readerArtist').textContent = song.artist || 'WORSHIP SONG';
   const readerKey = groupContext ? (song.displayKey || song.key || 'C') : (song.key || 'C');
-  keyOptions($('readerKeySelect'), readerKey);
+  const selectedReaderKey = keyOptionsForSong($('readerKeySelect'), song, readerKey);
   applyReaderPreferences();
   $('readerView').classList.toggle('show-reader-queue', queueWasOpen);
   renderReaderPosition();
   renderReaderQueue();
-  renderChordContent($('readerChords'), song, readerKey);
+  renderChordContent($('readerChords'), song, selectedReaderKey);
   applyReaderPreferences();
   showView('reader');
   saveViewState();
@@ -3775,15 +3818,26 @@ function bindEvents() {
     updatePreview();
   });
   $('keySelect').addEventListener('change', updatePreview);
-  $('sourceKeySelect').addEventListener('change', () => { editorSourceKeyConfirmed = false; $('keySelect').value = $('sourceKeySelect').value; updatePreview(); });
-  $('confirmSourceKeyButton').addEventListener('click', () => { editorSourceKeyConfirmed = true; updateSourceKeyStatus(); notify(`ยืนยันคีย์ต้นฉบับ ${$('sourceKeySelect').value} แล้ว`); });
+  $('sourceKeySelect').addEventListener('change', () => {
+    editorSourceKeyConfirmed = false;
+    keyOptions($('keySelect'), $('sourceKeySelect').value);
+    updatePreview();
+  });
+  $('confirmSourceKeyButton').addEventListener('click', () => {
+    editorSourceKeyConfirmed = true;
+    const sourceKey = $('sourceKeySelect').value;
+    const displayKey = $('keySelect').value;
+    keyOptions($('keySelect'), keyMode(displayKey) === keyMode(sourceKey) ? displayKey : sourceKey, keyMode(sourceKey));
+    updateSourceKeyStatus();
+    updatePreview();
+    notify(`ยืนยันคีย์ต้นฉบับ ${sourceKey} แล้ว`);
+  });
   $('applyKeySuggestionButton').addEventListener('click', () => {
     const suggestion = suggestSourceKey($('chordText').value);
     if (!suggestion) return;
     editorSourceKeyConfirmed = false;
-    const root = suggestion.key.replace(/m$/, '');
-    $('sourceKeySelect').value = root;
-    $('keySelect').value = root;
+    $('sourceKeySelect').value = suggestion.key;
+    keyOptions($('keySelect'), suggestion.key);
     updatePreview();
     notify(`ตั้งคีย์แนะนำเป็น ${suggestion.key} แล้ว · โปรดตรวจฟังก่อนยืนยัน`);
   });

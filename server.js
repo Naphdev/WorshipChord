@@ -12,6 +12,7 @@ const scrypt = promisify(scryptCallback);
 const SESSION_COOKIE = 'worship_session';
 const SESSION_DAYS = 30;
 const JSON_LIMIT = 2 * 1024 * 1024;
+const VALID_KEY_NAMES = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B', 'Cm', 'C#m', 'Dbm', 'Dm', 'D#m', 'Ebm', 'Em', 'Fm', 'F#m', 'Gbm', 'Gm', 'G#m', 'Abm', 'Am', 'A#m', 'Bbm', 'Bm'];
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
@@ -848,8 +849,7 @@ async function handleApi(req, res, url) {
         return json(res, 200, { ok: true });
       }
       if (body.action !== 'approve') throw new HttpError(400, 'เลือกว่าจะเพิ่มเพลงหรือปฏิเสธรายการ');
-      const allowedKeys = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
-      if (!allowedKeys.includes(body.key) || body.confirmSourceKey !== true) throw new HttpError(400, 'ตรวจและยืนยันคีย์ต้นฉบับก่อนเพิ่มเพลง');
+      if (!VALID_KEY_NAMES.includes(body.key) || body.confirmSourceKey !== true) throw new HttpError(400, 'ตรวจและยืนยันคีย์ต้นฉบับก่อนเพิ่มเพลง');
       const fields = { ...safeSongInput(suggestion.song), key: body.key, sourceKeyConfirmed: true };
       const groupSongs = await database.collection('groupSongs').find({ groupId: group._id }).toArray();
       const duplicate = groupSongs.find((item) => normalizeDuplicateField(item.title) === normalizeDuplicateField(fields.title) && normalizeDuplicateField(item.artist) === normalizeDuplicateField(fields.artist));
@@ -1219,8 +1219,7 @@ async function handleApi(req, res, url) {
       if (Number(body.expectedRevision) !== expectedRevision) throw new HttpError(409, 'This set song changed on another device. Reload it before saving.', { song: { ...currentSnapshot, id: snapshotKey } });
       let updatedSnapshot;
       if (method === 'PATCH' && pathParts[7] === 'display-key') {
-        const allowedKeys = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
-        if (!allowedKeys.includes(body.key)) throw new HttpError(400, 'Invalid display key.');
+        if (!VALID_KEY_NAMES.includes(body.key)) throw new HttpError(400, 'Invalid display key.');
         updatedSnapshot = { ...currentSnapshot, displayKey: body.key, revision: expectedRevision + 1, updatedBy: user._id.toString(), updatedAt: new Date() };
       } else {
         const fields = safeSongInput(body.song);
@@ -1271,8 +1270,7 @@ async function handleApi(req, res, url) {
       if (!ObjectId.isValid(pathParts[4])) throw new HttpError(400, 'Invalid song id.');
       const songId = new ObjectId(pathParts[4]);
       const body = await readJson(req);
-      const allowedKeys = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
-      if (!allowedKeys.includes(body.key)) throw new HttpError(400, 'Invalid display key.');
+      if (!VALID_KEY_NAMES.includes(body.key)) throw new HttpError(400, 'Invalid display key.');
       const song = await database.collection('groupSongs').findOne({ _id: songId, groupId: group._id });
       if (!song) throw new HttpError(404, 'Song not found in this group.');
       const revision = Number(song.revision || 1);
