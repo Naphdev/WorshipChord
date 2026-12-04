@@ -20,7 +20,12 @@ const staticFiles = new Map([
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   ['/service-worker.js', ['service-worker.js', 'text/javascript; charset=utf-8']],
   ['/manifest.webmanifest', ['manifest.webmanifest', 'application/manifest+json; charset=utf-8']],
-  ['/icon.svg', ['icon.svg', 'image/svg+xml; charset=utf-8']]
+  ['/icon.svg', ['icon.svg', 'image/svg+xml; charset=utf-8']],
+  ['/illustrations/note-welcome.svg', ['illustrations/note-welcome.svg', 'image/svg+xml; charset=utf-8']],
+  ['/illustrations/note-library.svg', ['illustrations/note-library.svg', 'image/svg+xml; charset=utf-8']],
+  ['/illustrations/note-today.svg', ['illustrations/note-today.svg', 'image/svg+xml; charset=utf-8']],
+  ['/illustrations/note-group.svg', ['illustrations/note-group.svg', 'image/svg+xml; charset=utf-8']],
+  ['/illustrations/note-search.svg', ['illustrations/note-search.svg', 'image/svg+xml; charset=utf-8']]
 ]);
 
 async function loadLocalEnv() {

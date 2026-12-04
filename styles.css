@@ -306,3 +306,100 @@ button:disabled{cursor:not-allowed}
 .reader-sync-status{margin:0 0 8px;padding:7px 10px;border-radius:8px;background:#edf5ee;color:#315843;font-size:11px;line-height:1.45}
 .reader-sync-status.is-offline{background:#fbf4df;color:#705721}
 @media(max-width:520px){.reader-sync-status{font-size:10px;margin-bottom:6px}}
+
+#libraryView.guest-first-run{max-width:900px;margin-top:clamp(44px,12vh,120px)}
+#libraryView.guest-first-run>:not(#guestWelcome){display:none!important}
+.guest-welcome{max-width:660px;margin:0 auto;padding:clamp(22px,5vw,42px);border:1px solid #dfe6dc;border-radius:20px;background:var(--paper);box-shadow:0 12px 36px #17251b0c}
+.guest-welcome[hidden]{display:none!important}
+.guest-welcome h1{margin:0;color:var(--ink);font-size:clamp(27px,5vw,38px);letter-spacing:-.04em;line-height:1.2}
+.guest-welcome-lead{margin:10px 0 18px;color:#526057;font-size:16px;line-height:1.55}
+.guest-welcome-facts{display:grid;gap:7px;margin:0 0 22px;color:#5d6c61;font-size:13px}
+.guest-welcome-facts span:before{content:'✓';margin-right:8px;color:var(--green);font-weight:700}
+.guest-welcome-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:13px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.guest-welcome-steps span{display:flex;align-items:center;gap:8px;color:#57645a;font-size:12px}
+.guest-welcome-steps b{display:grid;place-items:center;flex:none;width:25px;height:25px;border-radius:50%;background:var(--mint);color:var(--green-dark);font:600 12px var(--mono)}
+.guest-recovery-help{margin:10px 0 0;color:#68766c;font-size:11px;line-height:1.5}
+.guest-welcome-actions{display:flex;gap:9px;margin-top:20px}
+.guest-welcome-actions button{min-height:44px;padding-inline:18px}
+@media(max-width:520px){#libraryView.guest-first-run{margin-top:28px}.guest-welcome{padding:22px 18px;border-radius:15px}.guest-welcome-lead{font-size:14px}.guest-welcome-steps{grid-template-columns:1fr;gap:9px}.guest-welcome-actions{display:grid;grid-template-columns:1fr}.guest-welcome-actions button{width:100%}}
+
+/* Account forms: clear hierarchy, mobile-safe controls, and recovery guidance. */
+.site-credit{display:flex;justify-content:center;align-items:center;gap:8px;margin:24px auto 0;padding:14px 0 4px;border-top:1px solid var(--line);color:#737c73;font-size:11px;letter-spacing:.01em}
+.site-credit span+span:before{content:'·';margin-right:8px;color:#a0a69e}
+.site-credit a{color:var(--green-dark);font-weight:650;text-decoration:none}
+.site-credit a:hover{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:520px){.site-credit{margin-top:18px;padding-bottom:calc(4px + env(safe-area-inset-bottom))}}
+
+/* Branded account entry and recovery experience. */
+.account-dialog{width:min(460px,calc(100vw - 24px));padding:22px;border-color:#dce6dd;border-radius:20px;background:linear-gradient(180deg,#f2f7f1 0,#f2f7f1 92px,var(--paper) 92px);box-shadow:0 24px 70px #17251b38}
+.account-dialog-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
+.account-dialog-brand{min-width:0;color:var(--ink)}
+.account-dialog-top .icon-button{width:36px;height:36px;border-color:#dce5dc;background:#ffffffc9;color:#5a685e}
+.account-dialog-copy{margin:25px 2px 18px}
+.account-dialog-copy .dialog-lead{margin:6px 0 0;color:#69746b;font-size:13px;line-height:1.6}
+.account-eyebrow{margin:0 0 5px;color:#478063;font-size:11px;font-weight:700;letter-spacing:.09em}
+.account-dialog-copy h2{margin:0;color:var(--ink);font-size:27px;line-height:1.3;letter-spacing:-.035em}
+.account-dialog .dialog-form{gap:13px}
+.account-dialog .field-label{margin:0;color:#344239;font-size:12px;font-weight:650}
+.account-dialog .field-label>input{height:48px;margin-top:7px;padding:0 13px;border:1px solid #d8e0d8;border-radius:10px;background:#fff;color:var(--ink);font-size:14px;transition:border-color .15s,box-shadow .15s,background .15s}
+.account-dialog .password-field-label>label{display:block}
+.password-input-wrap{position:relative;margin-top:7px}
+.account-dialog .password-input-wrap>input{display:block;width:100%;height:48px;margin:0;padding:0 46px 0 13px;border:1px solid #d8e0d8;border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:14px;transition:border-color .15s,box-shadow .15s}
+.account-dialog .password-input-wrap>input:hover{border-color:#b9cbbd}
+.account-dialog .password-input-wrap>input:focus{border-color:#43815e;outline:0;box-shadow:0 0 0 3px #43815e20}
+.account-dialog .password-input-wrap>input::placeholder{color:#a1aaa2;font-size:13px}
+.password-visibility-toggle{position:absolute;top:50%;right:6px;display:grid;place-items:center;width:36px;height:36px;transform:translateY(-50%);border:0;border-radius:8px;background:transparent;color:#66786b;cursor:pointer}
+.password-visibility-toggle:hover{background:#eef4ee;color:var(--green-dark)}
+.password-visibility-toggle svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.password-visibility-toggle .eye-closed{display:none}
+.password-visibility-toggle[aria-pressed="true"] .eye-open{display:none}
+.password-visibility-toggle[aria-pressed="true"] .eye-closed{display:block}
+.account-dialog .field-label>input:hover{border-color:#b9cbbd}
+.account-dialog .field-label>input:focus{border-color:#43815e;outline:0;background:#fff;box-shadow:0 0 0 3px #43815e20}
+.account-dialog .field-label>input::placeholder{color:#a1aaa2;font-size:13px}
+.account-dialog .field-label .hint{margin-top:5px;color:#7b867d;font-size:11px}
+.account-dialog .dialog-form>.primary-button{width:100%;min-height:48px;margin-top:3px;border-radius:10px;background:linear-gradient(135deg,#277354,#1d6049);box-shadow:0 4px 10px #236b5326;font-size:14px;font-weight:650}
+.account-dialog .dialog-form>.primary-button:hover{background:linear-gradient(135deg,#1f6548,#174c3b);box-shadow:0 5px 14px #236b5333}
+.account-dialog .dialog-form>.primary-button:active{transform:translateY(1px)}
+.account-form-links{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin-top:0}
+.account-mode-prompt{display:flex;align-items:center;gap:4px;color:#727d73;font-size:11px}
+.account-form-links .text-button,.reset-back-button{min-height:36px;padding:6px 2px;color:#28674b;font-size:12px;font-weight:650;text-align:left}
+.account-form-links .text-button:hover,.reset-back-button:hover{text-decoration:underline;text-underline-offset:3px}
+.account-dialog .dialog-error{padding:10px 12px;border:1px solid #f0d3ce;border-radius:9px;background:#fff5f2;line-height:1.5}
+.password-reset-dialog .account-dialog-copy{margin-bottom:16px}
+.password-reset-dialog .dialog-lead{padding:10px 12px;border:1px solid #dfe9df;border-radius:10px;background:#f3f8f2;color:#52685a}
+.password-reset-dialog .reset-back-button{justify-self:center;margin-top:-4px}
+@media(max-width:520px){.account-dialog{width:calc(100vw - 24px);padding:18px;border-radius:18px}.account-dialog-copy{margin:22px 1px 16px}.account-dialog-copy h2{font-size:24px}.account-dialog .dialog-form{gap:12px}.account-form-links{justify-content:space-between}.account-mode-prompt{font-size:10px}.account-form-links .text-button{font-size:11px}}
+
+/* Quiet motion feedback across navigation, lists, dialogs and controls. */
+:root{--motion-fast:120ms;--motion-standard:180ms;--motion-ease:cubic-bezier(.2,.7,.2,1)}
+:where(button,.song-row,.today-song-row,.group-song-row,.search-result-card){transition-timing-function:var(--motion-ease)}
+:where(button:not(:disabled),.password-visibility-toggle):active{transform:scale(.98)}
+@media(hover:hover) and (pointer:fine){.primary-button:not(:disabled):hover{transform:translateY(-1px)}.song-row:hover,.today-song-row:hover,.group-song-row:hover{transform:translateY(-1px)}}
+.app-dialog[open]{animation:wc-dialog-enter var(--motion-standard) var(--motion-ease) both}
+.app-dialog[open]::backdrop{animation:wc-backdrop-enter var(--motion-standard) ease-out both}
+#searchResults:not([hidden]){animation:wc-surface-enter 150ms var(--motion-ease) both}
+.toast{transition:opacity var(--motion-standard) var(--motion-ease),transform var(--motion-standard) var(--motion-ease)}
+@keyframes wc-dialog-enter{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes wc-backdrop-enter{from{opacity:0}to{opacity:1}}
+@keyframes wc-surface-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.app-dialog[open],.app-dialog[open]::backdrop,#searchResults:not([hidden]){animation:none!important}.toast{transition:none!important}}
+
+/* Brand companion illustrations for first-run and empty states. */
+.guest-welcome-hero{display:grid;grid-template-columns:minmax(0,1fr) 160px;align-items:center;gap:16px}
+.guest-welcome-copy{min-width:0}
+.guest-welcome-illustration{display:block;width:160px;height:126px;object-fit:contain;animation:wc-note-arrive 620ms cubic-bezier(.2,.7,.2,1) both}
+.state-illustration{display:block;width:112px;height:84px;margin:0 auto 8px;object-fit:contain;animation:wc-note-arrive 620ms cubic-bezier(.2,.7,.2,1) both}
+.empty-state .state-illustration{width:142px;height:106px;margin-bottom:6px}
+.illustrated-empty-state{display:grid;justify-items:center;gap:2px;padding:13px 12px;border:1px dashed #d7e3d8;border-radius:12px;background:#f8faf6;color:#66756a;text-align:center}
+.illustrated-empty-state .state-illustration{width:92px;height:68px;margin-bottom:2px}
+.illustrated-empty-state p{max-width:440px;margin:0;color:#68766c;font-size:12px;line-height:1.55}
+.group-empty-state{margin:12px 0}
+.group-library-empty{display:grid;justify-items:center;gap:2px;padding:12px 8px}
+.group-library-empty .state-illustration{width:88px;height:64px;margin-bottom:1px;animation:none}
+.group-library-empty .group-empty{margin:0;text-align:center}
+.search-empty{display:grid;justify-items:center;gap:5px;padding:14px 10px;text-align:center}
+.search-empty .search-empty-illustration{width:82px;height:64px;margin:0 auto 2px;animation:none}
+@keyframes wc-note-arrive{0%{opacity:0;transform:translateY(7px) scale(.96)}65%{opacity:1;transform:translateY(-2px) scale(1.01)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:520px){.guest-welcome-hero{grid-template-columns:1fr;gap:1px}.guest-welcome-copy{grid-row:2}.guest-welcome-illustration{grid-row:1;justify-self:center;width:112px;height:82px}.guest-welcome-steps{grid-template-columns:1fr;gap:9px}.empty-state{padding:30px 16px}.empty-state .state-illustration{width:126px;height:92px}.illustrated-empty-state{padding:10px}.illustrated-empty-state .state-illustration{width:82px;height:60px}}
+@media(prefers-reduced-motion:reduce){.state-illustration,.guest-welcome-illustration{animation:none!important}}

@@ -789,6 +789,46 @@ function notify(message) {
   toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
 }
 
+function prefersReducedMotion() {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function animateMotionSurface(element, duration = 180) {
+  if (!element || prefersReducedMotion() || typeof element.animate !== 'function') return;
+  element.animate(
+    [{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'translateY(0)' }],
+    { duration, easing: 'cubic-bezier(.2,.7,.2,1)' }
+  );
+}
+
+function motionRowKey(row) {
+  return row.dataset.id || row.querySelector('[data-open-group-library]')?.dataset.openGroupLibrary || '';
+}
+
+function captureMotionRows(container) {
+  if (!container || container.hidden || !container.getClientRects().length || prefersReducedMotion()) return null;
+  return new Map([...container.children].map((row) => [motionRowKey(row), row.getBoundingClientRect()]).filter(([id]) => id));
+}
+
+function animateMotionRows(container, before) {
+  if (!container || !before || prefersReducedMotion() || typeof Element.prototype.animate !== 'function') return;
+  const rows = [...container.children].filter((row) => motionRowKey(row));
+  const newRows = rows.filter((row) => !before.has(motionRowKey(row)));
+  const ease = 'cubic-bezier(.2,.7,.2,1)';
+  for (const row of rows) {
+    const previous = before.get(motionRowKey(row));
+    const current = row.getBoundingClientRect();
+    if (!previous) {
+      if (newRows.length <= 4) row.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 190, easing: ease });
+      continue;
+    }
+    const x = previous.left - current.left;
+    const y = previous.top - current.top;
+    if (Math.abs(x) < 1 && Math.abs(y) < 1) continue;
+    row.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'translate(0, 0)' }], { duration: 190, easing: ease });
+  }
+}
+
 function pageItems(items, key, pagerId) {
   const pages = Math.max(1, Math.ceil(items.length / SONGS_PER_PAGE));
   songPages[key] = Math.min(songPages[key], pages - 1);
@@ -1272,6 +1312,8 @@ function renderWeeklyRecords() {
 
 function renderGroupPanel() {
   const signedOut = !authUser;
+  $('libraryView').classList.toggle('guest-first-run', signedOut);
+  $('guestWelcome').hidden = !signedOut;
   $('groupPanel').hidden = activeMainTab !== 'group' || (offlineMode && !offlineGroupSnapshot);
   $('groupSignInPrompt').hidden = !signedOut;
   $('groupTools').hidden = signedOut;
@@ -1359,7 +1401,7 @@ function renderGroupPanel() {
   $('groupDropHint').hidden = !canEditActiveGroup() || offlineMode;
   $('libraryDropHint').hidden = !activeGroup || offlineMode;
   $('groupEmptyState').hidden = signedOut || Boolean(activeGroup);
-  $('groupEmptyState').textContent = groups.length ? 'เลือกกลุ่มเพื่อดูเพลงและสมาชิก' : 'สร้างกลุ่มเพื่อแชร์เพลงและลำดับเพลงกับทีมแบบเรียลไทม์';
+  $('groupEmptyStateText').textContent = groups.length ? 'เลือกกลุ่มเพื่อดูเพลงและสมาชิก' : 'สร้างกลุ่มเพื่อแชร์เพลงและลำดับเพลงกับทีมแบบเรียลไทม์';
   $('weeklySongsHeading').hidden = signedOut || !activeGroup;
   renderGroupMembers();
   renderGroupSongs();
@@ -1419,6 +1461,7 @@ async function loadMemberDirectory(offset = 0) {
 
 function renderGroupSongs() {
   if (!activeGroup) { $('groupSongList').innerHTML = ''; $('groupSongsPager').hidden = true; return; }
+  const motionBefore = captureMotionRows($('groupSongList'));
   const canEdit = canEditActiveGroup() && !offlineMode;
   const canCopy = !offlineMode;
   $('groupSongList').innerHTML = pageItems(activeSetSongs, 'group', 'groupSongsPager').map(({ song, index }) => `<article class="group-song-row" data-id="${escapeHtml(song.id)}" draggable="true" aria-grabbed="false">
@@ -1426,6 +1469,7 @@ function renderGroupSongs() {
     <button class="group-song-open" data-open-group="${escapeHtml(song.id)}"><strong>${escapeHtml(song.title || 'เพลงไม่มีชื่อ')}</strong><small>${escapeHtml(song.artist || 'ไม่ระบุศิลปิน')} · คีย์ ${escapeHtml(song.displayKey || song.key || 'C')}${song.sourceKeyConfirmed === true ? '' : ' · คีย์ต้นฉบับรอตรวจ'}</small></button>
     <div class="group-song-actions">${canCopy ? `<button class="group-song-copy" data-group-action="copy" data-id="${escapeHtml(song.id)}" aria-label="คัดลอกเพลงไปเพลงของฉัน" title="คัดลอกเป็นเพลงส่วนตัว ไม่กระทบต้นฉบับ">＋ คัดลอก</button>` : ''}${canEdit ? `<button data-group-action="up" data-id="${escapeHtml(song.id)}" aria-label="เลื่อนเพลงกลุ่มขึ้น">↑</button><button data-group-action="down" data-id="${escapeHtml(song.id)}" aria-label="เลื่อนเพลงกลุ่มลง">↓</button><button data-group-action="edit" data-id="${escapeHtml(song.id)}">แก้ไข</button><button data-group-action="remove" data-id="${escapeHtml(song.id)}" aria-label="นำเพลงออกจากกลุ่ม">เอาออก</button>` : ''}</div>
   </article>`).join('');
+  animateMotionRows($('groupSongList'), motionBefore);
   const canSuggest = Boolean(activeGroup && activeGroupRole() && !offlineMode && !canEditActiveGroup());
   $('addGroupSongButton').hidden = !canEdit && !canSuggest;
   $('addGroupSongButton').textContent = canEdit ? '＋ เพิ่มเพลง' : '＋ ขอเพิ่มเพลง';
@@ -1435,6 +1479,7 @@ function renderGroupSongs() {
 function renderGroupLibrary() {
   if (!$('groupLibraryDetails')) return;
   if (!activeGroup) { $('groupLibraryList').innerHTML = ''; $('groupLibraryPager').hidden = true; return; }
+  const motionBefore = captureMotionRows($('groupLibraryList'));
   const query = $('groupLibrarySearch').value.trim().toLocaleLowerCase('th-TH');
   const items = sharedSongs.filter((song) => `${song.title} ${song.artist || ''}`.toLocaleLowerCase('th-TH').includes(query));
   $('groupLibraryCount').textContent = `${sharedSongs.length} เพลง`;
@@ -1443,7 +1488,10 @@ function renderGroupLibrary() {
     const inSet = activeSetSongs.some((item) => item.id === song.id);
     const canEdit = canEditActiveGroup() && !offlineMode;
     return `<article class="group-song-row group-library-row"><span class="today-order">${String(index + 1).padStart(2, '0')}</span>${canEdit ? `<input class="bulk-song-checkbox" type="checkbox" data-bulk-select="groupLibrary" value="${escapeHtml(song.id)}" aria-label="เลือกเพลง ${escapeHtml(song.title || 'เพลงไม่มีชื่อ')} ในคลังกลุ่ม" ${bulkSelection.groupLibrary.has(song.id) ? 'checked' : ''} />` : ''}<button type="button" class="group-library-open" data-open-group-library="${escapeHtml(song.id)}"><strong>${escapeHtml(song.title || 'เพลงไม่มีชื่อ')}</strong><small>${escapeHtml(song.artist || 'ไม่ระบุศิลปิน')} · คีย์ต้นฉบับ ${escapeHtml(song.key || 'C')} · ${confirmed ? 'ยืนยันคีย์แล้ว' : 'คีย์รอตรวจ'}</small></button><div class="group-song-actions">${canEdit ? `<button class="quiet-button" data-add-catalog-song="${escapeHtml(song.id)}" ${inSet ? 'disabled' : ''}>${inSet ? 'อยู่ในชุดแล้ว' : 'เพิ่มในชุดนี้'}</button><button class="quiet-button" data-edit-catalog-song="${escapeHtml(song.id)}">แก้ข้อมูล</button><button class="quiet-button" data-remove-catalog-song="${escapeHtml(song.id)}">นำออก</button>` : ''}</div></article>`;
-  }).join('') || `<p class="group-empty">${query ? 'ไม่พบเพลงในคลังกลุ่ม' : 'ยังไม่มีเพลงในคลังกลุ่ม · แชร์จากเพลงของฉันหรือรออนุมัติเพลงที่สมาชิกเสนอ'}</p>`;
+  }).join('') || (query
+    ? '<div class="group-library-empty"><img class="state-illustration search-empty-illustration" src="/illustrations/note-search.svg" alt="" aria-hidden="true"/><p class="group-empty">ไม่พบเพลงในคลังกลุ่ม</p></div>'
+    : '<div class="group-library-empty"><img class="state-illustration" src="/illustrations/note-group.svg" alt="" aria-hidden="true"/><p class="group-empty">ยังไม่มีเพลงในคลังกลุ่ม · แชร์จากเพลงของฉันหรือรออนุมัติเพลงที่สมาชิกเสนอ</p></div>');
+  animateMotionRows($('groupLibraryList'), motionBefore);
   renderAllBulkToolbars();
 }
 
@@ -2059,11 +2107,17 @@ async function hydrateAccount() {
 
 function updateAccountDialog() {
   $('accountDialogHeading').textContent = authUser ? 'บัญชีของฉัน' : (authMode === 'register' ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ');
+  $('accountDialogEyebrow').textContent = authUser ? 'บัญชี WORSHIPCHORD' : (authMode === 'register' ? 'เริ่มต้นใช้งาน' : 'ยินดีต้อนรับกลับ');
+  $('accountDialogDescription').textContent = authMode === 'register'
+    ? 'สร้างบัญชีฟรีเพื่อเก็บเพลงส่วนตัวและซิงก์ข้ามอุปกรณ์ เพลงส่วนตัวเห็นได้เฉพาะคุณ'
+    : 'เข้าสู่ระบบเพื่อเปิดคลังเพลงและชุดเพลงของคุณ';
+  $('accountDialogDescription').hidden = Boolean(authUser);
   $('accountForm').hidden = Boolean(authUser);
   $('signedInPanel').hidden = !authUser;
   $('displayNameField').hidden = authMode !== 'register' || Boolean(authUser);
   $('accountSubmitButton').textContent = authMode === 'register' ? 'สร้างบัญชี' : 'เข้าสู่ระบบ';
-  $('accountModeButton').textContent = authMode === 'register' ? 'มีบัญชีแล้ว? เข้าสู่ระบบ' : 'ยังไม่มีบัญชี? สมัครสมาชิก';
+  $('accountModePrompt').textContent = authMode === 'register' ? 'มีบัญชีแล้ว?' : 'ยังไม่มีบัญชี?';
+  $('accountModeButton').textContent = authMode === 'register' ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก';
   $('accountPassword').autocomplete = authMode === 'register' ? 'new-password' : 'current-password';
   $('forgotPasswordButton').hidden = authMode !== 'login' || Boolean(authUser);
   $('accountError').hidden = true;
@@ -2483,8 +2537,8 @@ async function renderSearchResults(query) {
   const failureMessage = failedGroups ? `<p class="search-partial-warning" role="status">ค้นหาใน ${failedGroups} กลุ่มไม่สำเร็จ · ลองอีกครั้งเมื่อต่อเน็ต</p>` : '';
   const emptyState = !resultsToRender.length
     ? failedGroups
-      ? '<div class="search-empty"><strong>ค้นหาในบางกลุ่มไม่สำเร็จ</strong><span>เชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง</span><button type="button" class="quiet-button" id="retrySearchButton">ลองค้นหาอีกครั้ง</button></div>'
-      : `<div class="search-empty"><strong>ไม่พบเพลงที่ตรงกับ “${escapeHtml(needle)}”</strong><span>ลองเปลี่ยนคำค้น หรือเพิ่มเพลงใหม่</span><button type="button" class="primary-button" id="searchAddSongButton">＋ เพิ่มเพลงใหม่</button></div>`
+      ? '<div class="search-empty"><img class="state-illustration search-empty-illustration" src="/illustrations/note-search.svg" alt="" aria-hidden="true"/><strong>ค้นหาในบางกลุ่มไม่สำเร็จ</strong><span>เชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง</span><button type="button" class="quiet-button" id="retrySearchButton">ลองค้นหาอีกครั้ง</button></div>'
+      : `<div class="search-empty"><img class="state-illustration search-empty-illustration" src="/illustrations/note-search.svg" alt="" aria-hidden="true"/><strong>ไม่พบเพลงที่ตรงกับ “${escapeHtml(needle)}”</strong><span>ลองเปลี่ยนคำค้น หรือเพิ่มเพลงใหม่</span><button type="button" class="primary-button" id="searchAddSongButton">＋ เพิ่มเพลงใหม่</button></div>`
     : '';
   const resultCount = resultsToRender.length ? `<p class="search-result-count">พบ ${resultsToRender.length} เพลง</p>` : '';
   results.innerHTML = `${failureMessage}${resultCount}${cards}${emptyState}`;
@@ -2548,7 +2602,7 @@ function renderSongRows() {
     $('emptyState').querySelector('p').textContent = 'เพลงส่วนตัวและเพลงวันนี้เก็บแยกตามบัญชีใน MongoDB เมื่อเข้าสู่ระบบแล้วจะซิงก์ข้ามอุปกรณ์';
     $('emptyNewSongButton').textContent = 'เข้าสู่ระบบ / สมัครสมาชิก';
     $('todaySetlistEmpty').hidden = false;
-    $('todaySetlistEmpty').textContent = 'เข้าสู่ระบบเพื่อโหลดเพลงวันนี้';
+    $('todaySetlistEmptyText').textContent = 'เข้าสู่ระบบเพื่อโหลดเพลงวันนี้';
     $('todaySongCount').textContent = '0 เพลง';
     $('todaySongList').innerHTML = '';
     return;
@@ -2559,6 +2613,7 @@ function renderSongRows() {
     return;
   }
   const visible = songs;
+  const motionBefore = captureMotionRows($('songList'));
   const shareButton = authUser && canEditActiveGroup()
     ? '<button data-action="shareGroup" title="แชร์เข้าคลังกลุ่ม · ยังไม่เพิ่มลงชุดเล่น" aria-label="แชร์เพลงเข้าคลังกลุ่ม">คลังกลุ่ม +</button>'
     : '';
@@ -2575,11 +2630,12 @@ function renderSongRows() {
       <div class="row-actions"><button data-action="today" data-id="${song.id}" title="${inToday ? 'อยู่ในเพลงวันนี้แล้ว' : 'เพิ่มเข้าเพลงวันนี้'}" aria-label="${inToday ? 'อยู่ในเพลงวันนี้แล้ว' : 'เพิ่มเข้าเพลงวันนี้'}" ${inToday ? 'disabled' : ''}>${inToday ? '✓' : '+ วันนี้'}</button>${shareButton.replaceAll('data-action="shareGroup"', `data-action="shareGroup" data-id="${song.id}"`)}${suggestionButton.replaceAll('data-action="suggestGroup"', `data-action="suggestGroup" data-id="${song.id}"`)}<button data-action="up" data-id="${song.id}" title="เลื่อนขึ้น" aria-label="เลื่อนเพลงขึ้น">↑</button><button data-action="down" data-id="${song.id}" title="เลื่อนลง" aria-label="เลื่อนเพลงลง">↓</button><button data-action="edit" data-id="${song.id}" title="แก้ไข" aria-label="แก้ไขเพลง">✎</button><button data-action="delete" data-id="${song.id}" title="ลบ" aria-label="ลบเพลง">×</button></div>
     </article>`;
   }).join('');
+  animateMotionRows($('songList'), motionBefore);
   $('emptyState').hidden = songs.length > 0;
   $('emptyState').querySelector('h2').textContent = 'เริ่มทำสมุดเพลงของคุณ';
   $('emptyState').querySelector('p').textContent = 'เพิ่มเพลง พิมพ์เนื้อเพลงและคอร์ด แล้วเรียงลำดับตามชุดนมัสการ';
   $('emptyNewSongButton').textContent = '＋ เพิ่มเพลงแรก';
-  $('todaySetlistEmpty').textContent = 'กด “+ วันนี้” ที่เพลง หรือ ลากเพลงจากคลังมาวางที่นี่';
+  $('todaySetlistEmptyText').textContent = 'กด “+ วันนี้” ที่เพลง หรือ ลากเพลงจากคลังมาวางที่นี่';
   renderTodaySongs();
   renderAllBulkToolbars();
   syncSearchVisibility();
@@ -2722,6 +2778,7 @@ function todaySongs() {
 }
 
 function renderTodaySongs() {
+  const motionBefore = captureMotionRows($('todaySongList'));
   const ordered = todaySongs();
   $('todaySongCount').textContent = `${ordered.length} เพลง`;
   $('todayStartPlaybackButton').disabled = !authUser || ordered.length === 0;
@@ -2733,6 +2790,7 @@ function renderTodaySongs() {
     <button class="today-song-open" data-open-today="${song.id}" aria-label="เปิด ${escapeHtml(song.title || 'เพลงไม่มีชื่อ')} คอร์ด ${escapeHtml(song.key || 'C')}"><span class="today-order">${String(index + 1).padStart(2, '0')}</span><span class="today-song-copy"><strong>${escapeHtml(song.title || 'เพลงไม่มีชื่อ')}</strong><small>${escapeHtml(song.artist || 'ยังไม่ระบุศิลปิน')}</small></span><span class="song-key">${escapeHtml(song.key || 'C')}</span></button>
     <div class="today-row-actions"><button data-action="todayUp" data-id="${song.id}" aria-label="เลื่อนขึ้น" title="เลื่อนขึ้น">↑</button><button data-action="todayDown" data-id="${song.id}" aria-label="เลื่อนลง" title="เลื่อนลง">↓</button><button data-action="todayRemove" data-id="${song.id}" aria-label="เอาออกจากเพลงวันนี้" title="เอาออก">×</button></div>
   </article>`).join('');
+  animateMotionRows($('todaySongList'), motionBefore);
   renderAllBulkToolbars();
 }
 
@@ -2752,19 +2810,23 @@ function showView(view) {
   $('libraryView').hidden = view !== 'library';
   $('editorView').hidden = view !== 'editor';
   $('readerView').hidden = view !== 'reader';
+  if (view === 'library') animateMotionSurface($('libraryView'));
+  else if (view === 'editor') animateMotionSurface($('editorView'));
   window.scrollTo(0, 0);
   saveViewState();
 }
 
 function setMainTab(tab) {
   const nextTab = ['today', 'group', 'personal'].includes(tab) ? tab : 'today';
-  if (nextTab !== activeMainTab) Object.values(bulkSelection).forEach((selection) => selection.clear());
+  const tabChanged = nextTab !== activeMainTab;
+  if (tabChanged) Object.values(bulkSelection).forEach((selection) => selection.clear());
   activeMainTab = nextTab;
   $('todaySetlistPanel').hidden = activeMainTab !== 'today';
   $('personalLibraryDropZone').hidden = activeMainTab !== 'personal';
   document.querySelectorAll('[data-main-tab]').forEach((button) => button.setAttribute('aria-selected', String(button.dataset.mainTab === activeMainTab)));
   renderGroupPanel();
   renderSongRows();
+  if (tabChanged) animateMotionSurface($(nextTab === 'today' ? 'todaySetlistPanel' : nextTab === 'personal' ? 'personalLibraryDropZone' : 'groupPanel'), 170);
   saveViewState();
 }
 
@@ -3516,6 +3578,17 @@ function bindEvents() {
     renderTodaySongPicker();
   });
   $('accountButton').addEventListener('click', () => { updateAccountDialog(); openAppDialog($('accountDialog')); });
+  document.querySelectorAll('[data-password-toggle]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const passwordInput = $(button.dataset.passwordToggle);
+      const showPassword = passwordInput.type === 'password';
+      passwordInput.type = showPassword ? 'text' : 'password';
+      button.setAttribute('aria-pressed', String(showPassword));
+      button.setAttribute('aria-label', showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน');
+    });
+  });
+  $('guestRegisterButton').addEventListener('click', () => { authMode = 'register'; updateAccountDialog(); openAppDialog($('accountDialog')); });
+  $('guestLoginButton').addEventListener('click', () => { authMode = 'login'; updateAccountDialog(); openAppDialog($('accountDialog')); });
   $('accountModeButton').addEventListener('click', () => { authMode = authMode === 'login' ? 'register' : 'login'; updateAccountDialog(); });
   $('accountForm').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -3530,6 +3603,7 @@ function bindEvents() {
         openAppDialog($('recoveryCodeDialog'));
       }
       await loadPrivateLibrary(result.user);
+      if (!songs.length) setMainTab('personal');
       renderGroupPanel();
       renderSongRows();
       updateAccountDialog();
