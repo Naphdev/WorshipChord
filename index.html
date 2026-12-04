@@ -190,6 +190,7 @@
 
         <section id="readerView" class="reader-view" hidden>
           <div class="reader-topbar"><button id="readerBackButton" class="back-button">← <span>รายการเพลง</span></button><div class="reader-top-actions"><button id="readerQueueToggle" class="quiet-button reader-queue-toggle" aria-expanded="false" aria-controls="readerSetlist">เพลงในชุด</button><button id="readerEditButton" class="quiet-button">แก้ไข</button></div></div>
+          <p id="readerSyncStatus" class="reader-sync-status" role="status" aria-live="polite"></p>
           <div class="reader-layout">
             <aside id="readerSetlist" class="reader-queue" aria-label="รายการเพลงในชุด">
               <div class="reader-queue-heading"><span class="eyebrow">SETLIST</span><strong id="readerQueueSummary">รายการเพลง</strong></div>
@@ -305,6 +306,6 @@
         <div class="dialog-actions"><button id="confirmCancelButton" type="button" class="quiet-button">ยกเลิก</button><button id="confirmAcceptButton" type="button" class="primary-button">ยืนยัน</button></div>
       </dialog>
     </div>
-    <script src="/app.js?v=key-spelling-by-scale-degree-1" defer></script>
+    <script src="/app.js?v=reader-sync-status-1" defer></script>
   </body>
 </html>

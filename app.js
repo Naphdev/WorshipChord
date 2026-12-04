@@ -104,6 +104,7 @@ let editingGroupId = null;
 let editingGroupSetId = null;
 let authUser = null;
 let offlineMode = false;
+let persistentSyncMessage = '';
 let previousFormatText = null;
 let pendingBackupImport = null;
 let pendingBackupTarget = { type: 'personal', groupId: null };
@@ -287,6 +288,7 @@ function isTransientApiError(error) {
 }
 
 function setConnectivityBanner(message = '') {
+  persistentSyncMessage = message;
   const banner = $('connectivityBanner');
   if (!banner) return;
   banner.hidden = !message;
@@ -294,6 +296,18 @@ function setConnectivityBanner(message = '') {
   $('syncNowButton').hidden = !message;
   $('syncNowButton').textContent = offlineMode ? 'ลองเชื่อมต่อ' : 'ซิงก์ตอนนี้';
   banner.classList.toggle('is-offline', offlineMode);
+  updateReaderSyncStatus(message);
+}
+
+function updateReaderSyncStatus(message = persistentSyncMessage) {
+  const status = $('readerSyncStatus');
+  if (!status) return;
+  const fallback = offlineMode
+    ? 'ออฟไลน์ · ใช้ข้อมูลที่บันทึกไว้ในอุปกรณ์'
+    : authUser ? 'ออนไลน์ · ไม่มีรายการรอซิงก์' : 'บันทึกในอุปกรณ์นี้';
+  status.textContent = message || fallback;
+  status.classList.toggle('is-offline', offlineMode);
+  status.hidden = false;
 }
 
 async function enterOfflineMode(message = 'ฐานข้อมูล/อินเทอร์เน็ตขาดการเชื่อมต่อ') {
@@ -949,6 +963,10 @@ async function api(path, options = {}) {
       error.payload = result;
       if (isTransientApiError(error) && authUser) await enterOfflineMode('ฐานข้อมูล/เซิร์ฟเวอร์ไม่พร้อมใช้งาน');
       throw error;
+    }
+    if (!['GET', 'HEAD'].includes(String(options.method || 'GET').toUpperCase()) && authUser && !path.startsWith('/api/auth/')) {
+      persistentSyncMessage = 'บันทึกและซิงก์เรียบร้อย';
+      updateReaderSyncStatus();
     }
     return result;
   } finally {
@@ -2986,6 +3004,7 @@ function openReader(song, context = 'library') {
   const queueWasOpen = !$('readerView').hidden && readerContext === context && $('readerView').classList.contains('show-reader-queue');
   currentSong = song;
   readerContext = context;
+  updateReaderSyncStatus();
   readerSongIds = readerContextSongs().map((item) => item.id);
   const groupContext = context === 'group' || context === 'groupLibrary';
   $('readerEditButton').hidden = groupContext && (!canEditActiveGroup() || offlineMode);

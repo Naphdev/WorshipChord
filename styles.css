@@ -302,3 +302,7 @@ button:disabled{cursor:not-allowed}
 .song-preview-compare{max-height:38dvh;overflow:auto;padding:10px;font-size:13px;line-height:1.45}
 .song-preview-compare .song-line{min-height:1.45em;line-height:inherit}
 @media(max-width:600px){.preview-key-compare{grid-template-columns:1fr}.song-preview-compare{max-height:30dvh}}
+
+.reader-sync-status{margin:0 0 8px;padding:7px 10px;border-radius:8px;background:#edf5ee;color:#315843;font-size:11px;line-height:1.45}
+.reader-sync-status.is-offline{background:#fbf4df;color:#705721}
+@media(max-width:520px){.reader-sync-status{font-size:10px;margin-bottom:6px}}
