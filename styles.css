@@ -292,3 +292,13 @@ button:disabled{cursor:not-allowed}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}
 
 .create-song-for-set-button{width:100%;min-height:44px;margin:9px 0;padding:10px 12px;border:1px dashed #a9c7b0;background:#f3f8f2;color:var(--green-dark);font-weight:600}.create-song-for-set-button:hover:not(:disabled){border-style:solid;background:#eaf3eb}.create-song-for-set-button:disabled{opacity:.55}
+
+.pattern-line-link{padding:0 2px;border:0;background:transparent;color:var(--green-dark);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.pattern-line-link:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.preview-key-compare{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:12px;border-top:1px solid var(--line);background:#f7f7f1}
+.preview-key-compare[hidden]{display:none}
+.preview-key-compare section{min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:9px;background:var(--paper)}
+.preview-key-compare h3{margin:0;padding:8px 10px;border-bottom:1px solid var(--line);color:var(--green-dark);font-size:12px}
+.song-preview-compare{max-height:38dvh;overflow:auto;padding:10px;font-size:13px;line-height:1.45}
+.song-preview-compare .song-line{min-height:1.45em;line-height:inherit}
+@media(max-width:600px){.preview-key-compare{grid-template-columns:1fr}.song-preview-compare{max-height:30dvh}}

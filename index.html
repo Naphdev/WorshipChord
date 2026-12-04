@@ -173,11 +173,16 @@
                 <button type="button" class="quiet-button" id="previewColumnsButton" aria-pressed="false">สองคอลัมน์</button>
                 <div class="reader-controls">
                   <label class="key-control">แสดงคีย์ <select id="keySelect" aria-label="เลือกคีย์ที่แสดง"></select></label>
+                  <button type="button" class="quiet-button" id="previewCompareButton" aria-expanded="false" aria-controls="previewKeyCompare">เทียบคีย์</button>
                   <label class="spacing-control" title="ปรับขนาดตัวอักษร"><span>ก</span><input id="fontSizeRange" type="range" min="12" max="22" value="16" /><span class="large-a">ก</span></label>
                   <label class="line-control" title="ปรับระยะห่างบรรทัด">บรรทัด <input id="lineSpacingRange" type="range" min="12" max="21" value="16" /></label>
                 </div>
               </div>
               <div id="songPreview" class="song-preview"><div class="preview-placeholder">เพิ่มเนื้อเพลงและคอร์ดเพื่อดูตัวอย่าง</div></div>
+              <div id="previewKeyCompare" class="preview-key-compare" hidden>
+                <section><h3>คีย์ต้นฉบับ · <span id="compareOriginalKey"></span></h3><div id="compareOriginalText" class="song-preview-compare reader-chords"></div></section>
+                <section><h3>คีย์ที่เลือก · <span id="compareSelectedKey"></span></h3><div id="compareSelectedText" class="song-preview-compare reader-chords"></div></section>
+              </div>
               <div class="preview-footer"><span>เปลี่ยนคีย์ได้โดยไม่แก้คอร์ดต้นฉบับ</span><span id="patternWarning" class="pattern-warning" role="status" hidden></span></div>
             </section>
           </div>

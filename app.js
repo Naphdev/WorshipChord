@@ -1059,7 +1059,7 @@ function transposeSongText(song, targetKey = song?.key || 'C') {
     // Chord lists after section labels (e.g. "INTRO: | A | F#m | E | D |")
     // are plain text rather than [chord] tokens. Only transpose when every
     // non-chord character in the labeled suffix is a list separator.
-    const labeledList = /^(\s*(?:intro|midtro|interlude|ending|outtro|outro|solo|bridge|break(?:down)?|build|drop|hook|coda|turnaround|tag|verse|pre[-\s]?chorus|chorus|post[-\s]?chorus|vamp|refrain|instrumental)(?:\s*\d+)?(?:\s*:\s*|\s+\|\s*))(.*)$/i.exec(line);
+    const labeledList = /^(\s*(?:intro|midtro|interlude|ending|outtro|outro|solo|bridge|break(?:down)?|build|drop|hook|coda|turnaround|tag|verse|pre[-\s]?chorus|chorus|post[-\s]?chorus|vamp|refrain|instrument(?:al)?)(?:\s*\d+)?(?:\s*:\s*|\s+\|\s*))(.*)$/i.exec(line);
     if (labeledList) {
       const suffix = labeledList[2];
       const repeatCount = /(\s*(?:\(\s*\d+\s*\)|\*\s*\d+)\s*)$/.exec(suffix);
@@ -1122,7 +1122,7 @@ function chordTokensForKeyEstimate(text) {
   };
   for (const line of String(text || '').split(/\r?\n/)) {
     for (const bracket of line.matchAll(/\[([^\]]+)\]/g)) addExpression(bracket[1]);
-    const labeled = /^\s*(?:intro|midtro|interlude|ending|outtro|outro|solo|bridge|break(?:down)?|build|drop|hook|coda|turnaround|tag|verse|pre[-\s]?chorus|chorus|post[-\s]?chorus|vamp|refrain|instrumental)(?:\s*\d+)?\s*:\s*(.*)$/i.exec(line);
+    const labeled = /^\s*(?:intro|midtro|interlude|ending|outtro|outro|solo|bridge|break(?:down)?|build|drop|hook|coda|turnaround|tag|verse|pre[-\s]?chorus|chorus|post[-\s]?chorus|vamp|refrain|instrument(?:al)?)(?:\s*\d+)?\s*:\s*(.*)$/i.exec(line);
     const row = labeled?.[1] || (!line.includes('[') && !/[\u0E00-\u0E7F]/.test(line) ? line : '');
     if (row) addExpression(row);
   }
@@ -2802,8 +2802,8 @@ function renderChordContent(target, song, key) {
   } else {
     const lines = text.split(/\r?\n/);
     const isSection = (line) => /^\s*\[(?!\s*[A-G][#b]?(?:m|maj|sus|dim|aug|add|[0-9]|\/|\s|\)|\()*)[^\]]+\]\s*$/.test(line);
-    const isInlineSection = (line) => /^\s*(?:intro|midtro|interlude|ending|outtro|outro|solo|bridge|break(?:down)?|build|drop|hook|coda|turnaround|tag|verse|pre[-\s]?chorus|chorus|post[-\s]?chorus|vamp|refrain|instrumental)(?:\s*\d+)?\s*:\s*(?:\(\s*\d+\s*x\s*\)|\*\s*\d+)?\s*\S.*$/i.test(line);
-    const isSectionLabel = (line) => /^\s*(?:intro|midtro|interlude|ending|outtro|outro|solo|bridge|break(?:down)?|build|drop|hook|coda|turnaround|tag|verse|pre[-\s]?chorus|chorus|post[-\s]?chorus|vamp|refrain|instrumental)(?:\s*\d+)?\s*:?(?:\s*\(\s*\d+\s*x\s*\)|\*\s*\d+)?\s*$/i.test(line);
+    const isInlineSection = (line) => /^\s*(?:intro|midtro|interlude|ending|outtro|outro|solo|bridge|break(?:down)?|build|drop|hook|coda|turnaround|tag|verse|pre[-\s]?chorus|chorus|post[-\s]?chorus|vamp|refrain|instrument(?:al)?)(?:\s*\d+)?\s*:\s*(?:\(\s*\d+\s*x\s*\)|\*\s*\d+)?\s*\S.*$/i.test(line);
+    const isSectionLabel = (line) => /^\s*(?:intro|midtro|interlude|ending|outtro|outro|solo|bridge|break(?:down)?|build|drop|hook|coda|turnaround|tag|verse|pre[-\s]?chorus|chorus|post[-\s]?chorus|vamp|refrain|instrument(?:al)?)(?:\s*\d+)?\s*:?(?:\s*\(\s*\d+\s*x\s*\)|\*\s*\d+)?\s*$/i.test(line);
     const isChordRow = (line) => {
       const tokens = line.trim().split(/\s+/).filter(Boolean);
       return tokens.length > 0 && !/[\u0E00-\u0E7F]/.test(line) && tokens.every((token) => /^[|,;:/]+$/.test(token) || strictChordToken(token));
@@ -2855,11 +2855,37 @@ function updatePreview() {
   const patternWarning = $('patternWarning');
   if (patternWarning) {
     patternWarning.hidden = uncertainPatterns.length === 0;
-    patternWarning.textContent = uncertainPatterns.length
-      ? `ตรวจรูปแบบคอร์ดบรรทัด ${uncertainPatterns.map(({ number }) => number).join(', ')} ก่อนเปลี่ยนคีย์`
-      : '';
+    patternWarning.replaceChildren();
+    if (uncertainPatterns.length) {
+      patternWarning.append(document.createTextNode('ตรวจรูปแบบคอร์ดบรรทัด '));
+      uncertainPatterns.forEach(({ number }, index) => {
+        const jump = document.createElement('button');
+        jump.type = 'button';
+        jump.className = 'pattern-line-link';
+        jump.dataset.jumpToChordLine = String(number);
+        jump.textContent = String(number);
+        jump.setAttribute('aria-label', `ไปแก้รูปแบบคอร์ดบรรทัด ${number}`);
+        if (index) patternWarning.append(document.createTextNode(', '));
+        patternWarning.append(jump);
+      });
+      patternWarning.append(document.createTextNode(' ก่อนเปลี่ยนคีย์'));
+    }
   }
   applyCompactText($('songPreview'), Number($('fontSizeRange').value), Number($('lineSpacingRange').value), $('previewFitButton').getAttribute('aria-pressed') === 'true');
+  if (!$('previewKeyCompare').hidden) renderKeyComparison(song);
+}
+
+function renderKeyComparison(song = readEditor()) {
+  const originalKey = song.key || 'C';
+  const selectedKey = $('keySelect').value || originalKey;
+  $('compareOriginalKey').textContent = originalKey;
+  $('compareSelectedKey').textContent = selectedKey;
+  renderChordContent($('compareOriginalText'), song, originalKey);
+  renderChordContent($('compareSelectedText'), song, selectedKey);
+  const fontSize = Number($('fontSizeRange').value);
+  const lineSpacing = Number($('lineSpacingRange').value);
+  applyCompactText($('compareOriginalText'), fontSize, lineSpacing, $('previewFitButton').getAttribute('aria-pressed') === 'true');
+  applyCompactText($('compareSelectedText'), fontSize, lineSpacing, $('previewFitButton').getAttribute('aria-pressed') === 'true');
 }
 
 async function saveCurrentSong() {
@@ -3857,6 +3883,24 @@ function bindEvents() {
       updateAccountDialog();
       openAppDialog($('accountDialog'));
     }
+  });
+  $('patternWarning').addEventListener('click', (event) => {
+    const jump = event.target.closest('[data-jump-to-chord-line]');
+    if (!jump) return;
+    const lineNumber = Number(jump.dataset.jumpToChordLine);
+    const textArea = $('chordText');
+    const lines = textArea.value.split(/\r?\n/);
+    const start = lines.slice(0, lineNumber - 1).reduce((offset, line) => offset + line.length + 1, 0);
+    textArea.focus();
+    textArea.setSelectionRange(start, start);
+  });
+  $('previewCompareButton').addEventListener('click', () => {
+    const button = $('previewCompareButton');
+    const panel = $('previewKeyCompare');
+    panel.hidden = !panel.hidden;
+    button.setAttribute('aria-expanded', String(!panel.hidden));
+    button.textContent = panel.hidden ? 'เทียบคีย์' : 'ซ่อนการเทียบ';
+    if (!panel.hidden) renderKeyComparison();
   });
   $('clearSearchButton').addEventListener('click', () => {
     clearTimeout(searchDebounceTimer);
