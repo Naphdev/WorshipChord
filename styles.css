@@ -403,3 +403,55 @@ button:disabled{cursor:not-allowed}
 @keyframes wc-note-arrive{0%{opacity:0;transform:translateY(7px) scale(.96)}65%{opacity:1;transform:translateY(-2px) scale(1.01)}100%{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:520px){.guest-welcome-hero{grid-template-columns:1fr;gap:1px}.guest-welcome-copy{grid-row:2}.guest-welcome-illustration{grid-row:1;justify-self:center;width:112px;height:82px}.guest-welcome-steps{grid-template-columns:1fr;gap:9px}.empty-state{padding:30px 16px}.empty-state .state-illustration{width:126px;height:92px}.illustrated-empty-state{padding:10px}.illustrated-empty-state .state-illustration{width:82px;height:60px}}
 @media(prefers-reduced-motion:reduce){.state-illustration,.guest-welcome-illustration{animation:none!important}}
+
+/* Responsive hardening for compact phones, tablets and touch layouts. */
+main,.library-layout,.editor-layout,.reader-view,.editor-grid,.reader-layout,.editor-panel,.preview-panel,.reader-card,.today-panel,.group-panel{min-width:0;max-width:100%}
+img,svg,video,canvas{max-width:100%}
+input,select,textarea{max-width:100%}
+@media(max-width:720px){
+  .library-layout,.editor-layout,.reader-view{width:100%}
+  .library-data-tools,.library-tools,.search-results,.connectivity-banner{min-width:0;max-width:100%}
+  .group-members-heading,.member-summary,.member-pagination{flex-wrap:wrap}
+  .member-summary-copy{white-space:normal}
+  .member-directory-tools{min-width:0}
+  .member-directory-tools select{min-width:0;max-width:100%}
+  .notification-actions{flex-wrap:wrap}
+  .dialog-actions{flex-wrap:wrap}
+}
+@media(max-width:520px){
+  .app-shell{width:100%;min-width:320px;padding-left:12px;padding-right:12px}
+  .library-layout,.editor-layout,.reader-view{margin-top:18px}
+  .main-view-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px}
+  .main-view-tabs [role="tab"]{min-width:0;width:100%;padding:7px 4px;text-align:center;overflow-wrap:anywhere}
+  .main-view-tabs [role="tab"] strong{font-size:11px;line-height:1.35}
+  .main-view-tabs [role="tab"] small{font-size:9px;line-height:1.25;white-space:normal}
+  .song-row>.row-actions{min-width:0;max-width:100%;overflow:visible;justify-content:flex-start;flex-wrap:wrap;gap:3px}
+  .song-row>.row-actions button{flex:0 0 auto;min-width:36px}
+  .song-row>.row-actions button[data-action="today"]{min-width:64px}
+  .song-row>.row-actions button[data-action="shareGroup"]{min-width:52px}
+  .weekly-songs-heading{align-items:stretch;flex-direction:column;gap:8px}
+  .weekly-songs-heading>.primary-button{width:100%}
+  .group-member-card{flex-wrap:wrap}
+  .member-role-field{margin-left:auto}
+  .member-pagination{align-items:flex-start}
+  .member-pagination>div{flex-wrap:wrap}
+  .dialog-actions{flex-direction:column-reverse;align-items:stretch}
+  .dialog-actions button{width:100%}
+  .search-scope-filters{max-width:100%}
+}
+@media(max-width:380px){
+  .app-shell{padding-left:10px;padding-right:10px}
+  .brand{gap:7px;font-size:16px}
+  .brand-mark{width:30px;height:30px;flex:none}
+  .top-actions{max-width:62%;gap:3px}
+  .top-actions .account-button{max-width:82px;padding-inline:6px}
+  .main-view-tabs [role="tab"] strong{font-size:10px}
+  .main-view-tabs [role="tab"] small{font-size:8px}
+  .today-panel,.group-panel{padding:9px}
+  .reader-card{padding:12px 9px}
+  .reader-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .reader-tools>.key-control{min-width:0;flex-wrap:wrap}
+  .reader-tools>.key-control select{min-width:0;max-width:100%}
+  .account-dialog{width:calc(100vw - 20px);padding:16px}
+  .app-dialog{max-height:calc(100dvh - 20px);padding:14px}
+}

@@ -1314,7 +1314,7 @@ function renderGroupPanel() {
   const signedOut = !authUser;
   $('libraryView').classList.toggle('guest-first-run', signedOut);
   $('guestWelcome').hidden = !signedOut;
-  $('groupPanel').hidden = activeMainTab !== 'group' || (offlineMode && !offlineGroupSnapshot);
+  syncMainTabVisibility();
   $('groupSignInPrompt').hidden = !signedOut;
   $('groupTools').hidden = signedOut;
   $('inboxButton').hidden = !authUser || offlineMode;
@@ -2556,9 +2556,14 @@ function syncSearchVisibility() {
   $('searchScopeFilters').hidden = !searching || !authUser;
   $('clearSearchButton').hidden = !searching;
   $('mainViewTabs').hidden = searching;
+  syncMainTabVisibility(searching);
+}
+
+function syncMainTabVisibility(searching = Boolean($('searchInput')?.value.trim())) {
   $('todaySetlistPanel').hidden = searching || activeMainTab !== 'today';
   $('personalLibraryDropZone').hidden = searching || activeMainTab !== 'personal';
   $('groupPanel').hidden = searching || activeMainTab !== 'group' || (offlineMode && !offlineGroupSnapshot);
+  document.querySelectorAll('[data-main-tab]').forEach((button) => button.setAttribute('aria-selected', String(button.dataset.mainTab === activeMainTab)));
 }
 
 async function openSearchSong(button) {
@@ -2821,9 +2826,7 @@ function setMainTab(tab) {
   const tabChanged = nextTab !== activeMainTab;
   if (tabChanged) Object.values(bulkSelection).forEach((selection) => selection.clear());
   activeMainTab = nextTab;
-  $('todaySetlistPanel').hidden = activeMainTab !== 'today';
-  $('personalLibraryDropZone').hidden = activeMainTab !== 'personal';
-  document.querySelectorAll('[data-main-tab]').forEach((button) => button.setAttribute('aria-selected', String(button.dataset.mainTab === activeMainTab)));
+  syncMainTabVisibility();
   renderGroupPanel();
   renderSongRows();
   if (tabChanged) animateMotionSurface($(nextTab === 'today' ? 'todaySetlistPanel' : nextTab === 'personal' ? 'personalLibraryDropZone' : 'groupPanel'), 170);
