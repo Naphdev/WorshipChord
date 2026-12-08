@@ -197,7 +197,7 @@
         </section>
 
         <section id="readerView" class="reader-view" hidden>
-          <div class="reader-topbar"><button id="readerBackButton" class="back-button">← <span>รายการเพลง</span></button><div class="reader-top-actions"><button id="readerQueueToggle" class="quiet-button reader-queue-toggle" aria-expanded="false" aria-controls="readerSetlist">เพลงในชุด</button><button id="readerEditButton" class="quiet-button">แก้ไข</button></div></div>
+          <div class="reader-topbar"><button id="readerBackButton" class="back-button">← <span>รายการเพลง</span></button><div class="reader-top-actions"><button id="readerQueueToggle" class="quiet-button reader-queue-toggle" aria-expanded="true" aria-controls="readerSetlist">พับรายการเพลง</button><button id="readerEditButton" class="quiet-button">แก้ไข</button></div></div>
           <p id="readerSyncStatus" class="reader-sync-status" role="status" aria-live="polite"></p>
           <div class="reader-layout">
             <aside id="readerSetlist" class="reader-queue" aria-label="รายการเพลงในชุด">
@@ -227,7 +227,17 @@
           <button id="accountSubmitButton" class="primary-button" type="submit">เข้าสู่ระบบ</button>
           <div class="account-form-links"><span class="account-mode-prompt"><span id="accountModePrompt">ยังไม่มีบัญชี?</span><button id="accountModeButton" class="text-button" type="button">สมัครสมาชิก</button></span><button id="forgotPasswordButton" class="text-button" type="button">ลืมรหัสผ่าน?</button></div>
         </form>
-        <div id="signedInPanel" class="signed-in-panel" hidden><p id="signedInLabel"></p><p>ข้อมูลกลุ่มและเพลงที่แชร์จะอัปเดตขณะเปิดเว็บ</p><p id="accountPublicId" class="public-id-box"></p><button id="copyPublicIdButton" type="button" class="quiet-button">คัดลอก ID</button><button id="generateRecoveryCodeButton" type="button" class="quiet-button">สร้างรหัสกู้บัญชี</button><button id="logoutButton" type="button" class="quiet-button">ออกจากระบบ</button></div>
+        <div id="signedInPanel" class="signed-in-panel" hidden><p id="signedInLabel"></p><p>ข้อมูลกลุ่มและเพลงที่แชร์จะอัปเดตขณะเปิดเว็บ</p><p id="accountPublicId" class="public-id-box"></p><button id="copyPublicIdButton" type="button" class="quiet-button">คัดลอก ID</button><button id="changePasswordButton" type="button" class="quiet-button">เปลี่ยนรหัสผ่าน</button><button id="generateRecoveryCodeButton" type="button" class="quiet-button">สร้างรหัสกู้บัญชี</button><button id="logoutButton" type="button" class="quiet-button">ออกจากระบบ</button></div>
+      </dialog>
+      <dialog id="changePasswordDialog" class="app-dialog account-dialog" aria-labelledby="changePasswordHeading">
+        <div class="dialog-heading"><h2 id="changePasswordHeading">เปลี่ยนรหัสผ่าน</h2><button type="button" class="icon-button" data-close-dialog="changePasswordDialog" aria-label="ปิด"><i data-lucide="x" aria-hidden="true"></i></button></div>
+        <form id="changePasswordForm" class="dialog-form">
+          <div class="field-label password-field-label"><label for="currentPasswordInput">รหัสผ่านปัจจุบัน</label><div class="password-input-wrap"><input id="currentPasswordInput" type="password" autocomplete="current-password" required /><button type="button" class="password-visibility-toggle" data-password-toggle="currentPasswordInput" aria-label="แสดงรหัสผ่าน" aria-pressed="false"><i data-lucide="eye" class="eye-open" aria-hidden="true"></i><i data-lucide="eye-off" class="eye-closed" aria-hidden="true"></i></button></div></div>
+          <div class="field-label password-field-label"><label for="newPasswordInput">รหัสผ่านใหม่</label><div class="password-input-wrap"><input id="newPasswordInput" type="password" autocomplete="new-password" minlength="8" required /><button type="button" class="password-visibility-toggle" data-password-toggle="newPasswordInput" aria-label="แสดงรหัสผ่าน" aria-pressed="false"><i data-lucide="eye" class="eye-open" aria-hidden="true"></i><i data-lucide="eye-off" class="eye-closed" aria-hidden="true"></i></button></div><span class="hint">อย่างน้อย 8 ตัวอักษร</span></div>
+          <div class="field-label password-field-label"><label for="confirmNewPasswordInput">ยืนยันรหัสผ่านใหม่</label><div class="password-input-wrap"><input id="confirmNewPasswordInput" type="password" autocomplete="new-password" minlength="8" required /><button type="button" class="password-visibility-toggle" data-password-toggle="confirmNewPasswordInput" aria-label="แสดงรหัสผ่าน" aria-pressed="false"><i data-lucide="eye" class="eye-open" aria-hidden="true"></i><i data-lucide="eye-off" class="eye-closed" aria-hidden="true"></i></button></div></div>
+          <p id="changePasswordError" class="dialog-error" role="alert" hidden></p>
+          <div class="dialog-actions"><button type="button" class="quiet-button" data-close-dialog="changePasswordDialog">ยกเลิก</button><button type="submit" class="primary-button">บันทึกรหัสผ่าน</button></div>
+        </form>
       </dialog>
       <dialog id="editServiceDateDialog" class="app-dialog">
         <div class="dialog-heading"><div><h2>เปลี่ยนวันเล่น</h2><p id="editServiceDateWeek" class="hint"></p></div><button type="button" class="icon-button" data-close-dialog="editServiceDateDialog" aria-label="ปิด"><i data-lucide="x" aria-hidden="true"></i></button></div>

@@ -388,6 +388,15 @@ async function handleApi(req, res, url) {
 
   const user = await getUser(req);
   if (pathParts[1] === 'me' && method === 'GET') return json(res, 200, { user: publicUser(user) });
+  if (pathParts[1] === 'me' && pathParts[2] === 'password' && method === 'POST') {
+    const body = await readJson(req);
+    const currentPassword = String(body.currentPassword || '');
+    const newPassword = String(body.newPassword || '');
+    if (newPassword.length < 8) throw new HttpError(400, 'รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร');
+    if (!await verifyPassword(currentPassword, user.passwordHash)) throw new HttpError(400, 'รหัสผ่านปัจจุบันไม่ถูกต้อง');
+    await database.collection('users').updateOne({ _id: user._id }, { $set: { passwordHash: await hashPassword(newPassword), updatedAt: new Date() } });
+    return json(res, 200, { ok: true });
+  }
   if (pathParts[1] === 'me' && pathParts[2] === 'recovery-code' && method === 'POST') {
     const recoveryCode = randomBytes(12).toString('hex').toUpperCase().match(/.{1,6}/g).join('-');
     await database.collection('users').updateOne({ _id: user._id }, { $set: { recoveryCodeHash: await hashPassword(normalizeRecoveryCode(recoveryCode)), updatedAt: new Date() } });

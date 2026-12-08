@@ -85,8 +85,10 @@
 /* Reader setlist: keep the song order beside the chord sheet on tablets and desktop. */
 .reader-view{max-width:1180px}
 .reader-top-actions{display:flex;align-items:center;gap:7px}
-.reader-queue-toggle{display:none}
-.reader-layout{display:grid;grid-template-columns:minmax(158px,190px) minmax(0,1fr);align-items:start;gap:14px}
+.reader-queue-toggle{display:inline-flex;padding:7px 10px;font-size:12px;white-space:nowrap}
+.reader-layout{display:grid;grid-template-columns:minmax(132px,158px) minmax(0,1fr);align-items:start;gap:12px;transition:grid-template-columns .18s ease}
+.reader-view.reader-queue-collapsed .reader-layout{grid-template-columns:minmax(0,1fr)}
+.reader-view.reader-queue-collapsed .reader-queue{display:none}
 .reader-card{min-width:0}
 .reader-queue{position:sticky;top:12px;display:block;margin:0;padding:9px;max-height:calc(100dvh - 112px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:11px;background:var(--paper)}
 .reader-queue-heading{display:grid;gap:3px;padding:3px 6px 10px}
@@ -101,6 +103,7 @@
   .reader-top-actions{grid-column:2;grid-row:1;justify-content:flex-end;gap:5px}
   .reader-queue-toggle{display:inline-flex;padding:7px 9px;font-size:11px;white-space:nowrap}
   .reader-layout{display:block}
+  .reader-view.reader-queue-collapsed .reader-queue{display:none}
   .reader-queue{display:none;position:static;max-height:38dvh;margin:0 0 10px}
   .reader-view.show-reader-queue .reader-queue{display:block}
 }

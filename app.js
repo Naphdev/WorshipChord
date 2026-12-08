@@ -1631,6 +1631,7 @@ async function restoreViewState() {
       if (song) {
         openReader(song, readerContext);
         $('readerView').classList.toggle('show-reader-queue', Boolean(state.queueOpen));
+        $('readerView').classList.toggle('reader-queue-collapsed', !state.queueOpen);
         $('readerQueueToggle').setAttribute('aria-expanded', String(Boolean(state.queueOpen)));
         renderReaderQueue();
       }
@@ -3110,7 +3111,7 @@ function renderReaderQueue() {
   $('readerQueueSummary').textContent = index < 0
     ? `${queue.length} เพลงในรายการนี้`
     : `${String(index + 1).padStart(2, '0')} / ${String(queue.length).padStart(2, '0')} · ${currentSong?.title || 'เพลงไม่มีชื่อ'}${nextSong ? ` · ถัดไป: ${nextSong.title || 'เพลงไม่มีชื่อ'}` : ' · เพลงสุดท้าย'}`;
-  $('readerQueueToggle').textContent = `รายการ ${index < 0 ? '—' : `${index + 1}/${queue.length}`}`;
+  $('readerQueueToggle').textContent = $('readerView').classList.contains('reader-queue-collapsed') || (window.matchMedia('(max-width: 720px)').matches && !$('readerView').classList.contains('show-reader-queue')) ? `แสดงรายการ ${index < 0 ? '' : `${index + 1}/${queue.length}`}`.trim() : `พับรายการ ${index < 0 ? '' : `${index + 1}/${queue.length}`}`.trim();
   $('readerQueueToggle').setAttribute('aria-label', `เปิดรายการเพลง ${index < 0 ? '' : `กำลังดู ${currentSong?.title || 'เพลงไม่มีชื่อ'}${nextSong ? ` เพลงถัดไป ${nextSong.title || 'เพลงไม่มีชื่อ'}` : ''}`}`.trim());
   const queueOpen = !window.matchMedia('(max-width: 720px)').matches || $('readerView').classList.contains('show-reader-queue');
   $('readerQueueToggle').setAttribute('aria-expanded', String(queueOpen));
@@ -3656,6 +3657,31 @@ function bindEvents() {
       openAppDialog($('recoveryCodeDialog'));
     } catch (error) { notify(error.message || 'สร้าง recovery code ไม่สำเร็จ'); }
   });
+  $('changePasswordButton').addEventListener('click', () => {
+    $('changePasswordForm').reset();
+    $('changePasswordError').hidden = true;
+    openAppDialog($('changePasswordDialog'));
+  });
+  $('changePasswordForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const newPassword = $('newPasswordInput').value;
+    if (newPassword !== $('confirmNewPasswordInput').value) {
+      $('changePasswordError').textContent = 'รหัสผ่านใหม่ไม่ตรงกัน';
+      $('changePasswordError').hidden = false;
+      return;
+    }
+    const submit = $('changePasswordForm').querySelector('[type="submit"]');
+    submit.disabled = true;
+    $('changePasswordError').hidden = true;
+    try {
+      await api('/api/me/password', { method: 'POST', body: JSON.stringify({ currentPassword: $('currentPasswordInput').value, newPassword }) });
+      $('changePasswordDialog').close();
+      notify('เปลี่ยนรหัสผ่านแล้ว');
+    } catch (error) {
+      $('changePasswordError').textContent = error.message || 'เปลี่ยนรหัสผ่านไม่สำเร็จ';
+      $('changePasswordError').hidden = false;
+    } finally { submit.disabled = false; }
+  });
   $('logoutButton').addEventListener('click', async () => {
     try { await api('/api/auth/logout', { method: 'POST', body: '{}' }); } catch { /* Clear the local view even if offline. */ }
     realtimeSocket?.close();
@@ -3682,8 +3708,10 @@ function bindEvents() {
     renderGroupPanel();
     renderSongRows();
     updateAccountDialog();
+    setMainTab('today');
+    showView('library');
     $('accountDialog').close();
-    notify('ออกจากระบบแล้ว');
+    notify('ออกจากระบบแล้ว · กลับสู่หน้าเริ่มต้น');
   });
   $('inboxButton').addEventListener('click', async () => {
     try { await refreshNotifications(); } catch (error) { notify(error.message); }
@@ -3896,8 +3924,11 @@ function bindEvents() {
     if (song) openReader(song, readerContext);
   });
   $('readerQueueToggle').addEventListener('click', () => {
-    const isOpen = $('readerView').classList.toggle('show-reader-queue');
+    const isOpen = $('readerView').classList.contains('reader-queue-collapsed') || (window.matchMedia('(max-width: 720px)').matches && !$('readerView').classList.contains('show-reader-queue'));
+    $('readerView').classList.toggle('reader-queue-collapsed', !isOpen);
+    $('readerView').classList.toggle('show-reader-queue', isOpen);
     $('readerQueueToggle').setAttribute('aria-expanded', String(isOpen));
+    $('readerQueueToggle').textContent = `${isOpen ? 'พับรายการ' : 'แสดงรายการ'}`;
     saveViewState();
   });
   $('syncConflictCloud').addEventListener('click', () => applyConflictChoice('cloud'));
