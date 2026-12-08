@@ -15,12 +15,12 @@
     <div class="app-shell">
       <header class="topbar">
         <a class="brand" href="#library" aria-label="WorshipChord หน้ารายการเพลง">
-          <span class="brand-mark">♪</span>
+          <span class="brand-mark"><i data-lucide="music-2" aria-hidden="true"></i></span>
           <span>Worship<span class="brand-light">Chord</span></span>
         </a>
         <div class="top-actions">
-          <button class="icon-button notification-button" id="inboxButton" title="กล่องแจ้งเตือน" aria-label="กล่องแจ้งเตือน" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="inboxBadge" class="notification-badge" hidden></span></button>
-          <button class="quiet-button account-button" id="accountButton"><svg class="ui-icon account-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20c.5-3.3 2.8-5.2 6.5-5.2s6 1.9 6.5 5.2"/></svg><span id="accountButtonLabel">เข้าสู่ระบบ</span></button>
+          <button class="icon-button notification-button" id="inboxButton" title="กล่องแจ้งเตือน" aria-label="กล่องแจ้งเตือน" hidden><i data-lucide="bell" class="ui-icon" aria-hidden="true"></i><span id="inboxBadge" class="notification-badge" hidden></span></button>
+          <button class="quiet-button account-button" id="accountButton"><i data-lucide="user-round" class="ui-icon account-icon" aria-hidden="true"></i><span id="accountButtonLabel">เข้าสู่ระบบ</span></button>
         </div>
       </header>
 
@@ -42,13 +42,13 @@
             <span class="local-badge"><span></span> <span id="localBadgeText">เข้าสู่ระบบเพื่อดูเพลง</span></span>
           </div>
           <div class="library-data-tools" aria-label="จัดการไฟล์เพลง">
-            <button class="quiet-button" id="backupButton" title="ส่งออกหรือนำเข้าไฟล์เพลง"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8m0 0 4-4m-4 4L8 7M5 13v7h14v-7m-7 0v7"/></svg><span>นำเข้า / ส่งออก</span></button>
+            <button class="quiet-button" id="backupButton" title="ส่งออกหรือนำเข้าไฟล์เพลง"><i data-lucide="folder-sync" class="ui-icon" aria-hidden="true"></i><span>นำเข้า / ส่งออก</span></button>
             <span class="data-tools-hint">ย้ายเพลงระหว่างบัญชี หรือสำรองคลังเพลงกลุ่ม</span>
             <input id="backupFile" type="file" accept="application/json,.json" hidden />
           </div>
           <div id="connectivityBanner" class="connectivity-banner" role="status" aria-live="polite" hidden><span id="connectivityText"></span><button id="syncNowButton" type="button" class="quiet-button" hidden>ลองเชื่อมต่อ</button></div>
           <div class="library-tools">
-            <div class="search-box"><span aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="ค้นชื่อเพลง ศิลปิน เนื้อร้อง หรือคอร์ด" aria-describedby="searchHelp" /><button id="clearSearchButton" type="button" class="search-clear-button" aria-label="ล้างคำค้น" title="ล้างคำค้น" hidden>×</button></div>
+            <div class="search-box"><i data-lucide="search" aria-hidden="true"></i><input id="searchInput" type="search" placeholder="ค้นชื่อเพลง ศิลปิน เนื้อร้อง หรือคอร์ด" aria-describedby="searchHelp" /><button id="clearSearchButton" type="button" class="search-clear-button" aria-label="ล้างคำค้น" title="ล้างคำค้น" hidden><i data-lucide="x" aria-hidden="true"></i></button></div>
           </div>
           <p id="searchHelp" class="search-help">ค้นในเพลงวันนี้ เพลงของฉัน และกลุ่มที่คุณเข้าถึงได้</p>
           <div id="searchScopeFilters" class="search-scope-filters" role="group" aria-label="กรองผลการค้นหา" hidden>
@@ -66,7 +66,7 @@
           <section id="todaySetlistPanel" class="today-panel" aria-labelledby="todayHeading">
             <div class="today-heading">
               <div><p class="eyebrow">SETLIST</p><h2 id="todayHeading">เพลงวันนี้</h2></div>
-              <div class="today-heading-actions"><span id="todaySongCount" class="today-count">0 เพลง</span><button type="button" id="todayStartPlaybackButton" class="primary-button" disabled><span aria-hidden="true">▶</span> เริ่มเล่น</button><button type="button" id="todayAddSongButton" class="primary-button">＋ เพิ่มเพลงวันนี้</button></div>
+              <div class="today-heading-actions"><span id="todaySongCount" class="today-count">0 เพลง</span><button type="button" id="todayStartPlaybackButton" class="primary-button" disabled><i data-lucide="play" aria-hidden="true"></i> เริ่มเล่น</button><button type="button" id="todayAddSongButton" class="primary-button">＋ เพิ่มเพลงวันนี้</button></div>
             </div>
             <div id="todayBulkToolbar" class="bulk-toolbar" data-bulk-context="today" hidden></div>
             <div id="todaySongList" class="today-song-list drop-target" aria-live="polite" aria-label="ลำดับเพลงวันนี้"></div>
@@ -74,8 +74,8 @@
             <div id="todaySetlistEmpty" class="illustrated-empty-state today-empty" role="status" aria-live="polite"><img class="state-illustration" src="/illustrations/note-today.svg" alt="" aria-hidden="true" /><p id="todaySetlistEmptyText">กด “+ วันนี้” ที่เพลง หรือ ลากเพลงจากคลังมาวางที่นี่</p></div>
           </section>
           <dialog id="todaySongPickerDialog" class="app-dialog">
-            <div class="dialog-heading"><div><h2>เพิ่มเพลงวันนี้</h2><p class="hint">เลือกเพลงจากคลังส่วนตัวเพื่อเพิ่มลงรายการวันนี้</p></div><button type="button" class="icon-button" data-close-dialog="todaySongPickerDialog" aria-label="ปิด">×</button></div>
-            <label class="search-box"><span aria-hidden="true">⌕</span><input id="todaySongPickerSearch" type="search" placeholder="ค้นเพลงส่วนตัว" /></label>
+            <div class="dialog-heading"><div><h2>เพิ่มเพลงวันนี้</h2><p class="hint">เลือกเพลงจากคลังส่วนตัวเพื่อเพิ่มลงรายการวันนี้</p></div><button type="button" class="icon-button" data-close-dialog="todaySongPickerDialog" aria-label="ปิด"><i data-lucide="x" aria-hidden="true"></i></button></div>
+            <label class="search-box"><i data-lucide="search" aria-hidden="true"></i><input id="todaySongPickerSearch" type="search" placeholder="ค้นเพลงส่วนตัว" /></label>
             <p id="todaySongPickerEmpty" class="group-empty" hidden></p>
             <div id="todaySongPickerList" class="group-song-list"></div>
           </dialog>
@@ -98,10 +98,10 @@
             </div>
             <section id="groupSetPlayCard" class="group-set-play-card" aria-labelledby="groupSetPlayTitle">
               <div class="group-set-play-copy"><p class="eyebrow">ชุดที่เลือก · <span id="groupSetPlayDate">เลือกวันที่เล่น</span></p><h3 id="groupSetPlayTitle">เลือกชุดเพลงเพื่อเริ่มเล่น</h3><p id="groupSetPlayMeta" class="hint">รายการเพลงที่เลือกจะปรากฏตรงนี้</p></div>
-              <button id="startGroupSetButton" type="button" class="primary-button"><span aria-hidden="true">▶</span> เริ่มเล่นชุดนี้</button>
+              <button id="startGroupSetButton" type="button" class="primary-button"><i data-lucide="play" aria-hidden="true"></i> เริ่มเล่นชุดนี้</button>
             </section>
             <div id="weeklyRecordTools" class="weekly-record-tools">
-              <details id="weeklyHistoryDetails" class="weekly-record-panel"><summary>ชุดย้อนหลัง <span id="weeklyHistoryCount">0 ชุด</span></summary><p>เปิดดูชุดที่เล่นแล้วหรือใช้เป็นต้นแบบสร้างชุดใหม่</p><label class="search-box"><span aria-hidden="true">⌕</span><input id="weeklyHistorySearch" type="search" placeholder="ค้นชื่อชุดหรือวันที่" /></label><div id="weeklyHistoryList" class="weekly-record-list"></div></details>
+              <details id="weeklyHistoryDetails" class="weekly-record-panel"><summary>ชุดย้อนหลัง <span id="weeklyHistoryCount">0 ชุด</span></summary><p>เปิดดูชุดที่เล่นแล้วหรือใช้เป็นต้นแบบสร้างชุดใหม่</p><label class="search-box"><i data-lucide="search" aria-hidden="true"></i><input id="weeklyHistorySearch" type="search" placeholder="ค้นชื่อชุดหรือวันที่" /></label><div id="weeklyHistoryList" class="weekly-record-list"></div></details>
               <details id="weeklyTrashDetails" class="weekly-record-panel"><summary>ถังขยะ <span id="weeklyTrashCount">0 ชุด</span></summary><p>กู้คืนได้ภายใน 30 วัน หลังจากนั้นระบบลบถาวร</p><div id="weeklyTrashList" class="weekly-record-list"></div></details>
             </div>
             <p id="groupOfflineHelp" class="group-offline-help" hidden></p>
@@ -115,7 +115,7 @@
             <details id="groupLibraryDetails" class="group-library-panel">
               <summary>คลังเพลงกลุ่ม <span id="groupLibraryCount">0 เพลง</span></summary>
               <p>เพลงที่เก็บไว้ใช้ซ้ำได้ · การแก้คลังนี้ไม่เปลี่ยนชุดที่บันทึกไว้แล้ว</p>
-              <label class="search-box"><span aria-hidden="true">⌕</span><input id="groupLibrarySearch" type="search" placeholder="ค้นเพลงในคลังกลุ่ม" /></label>
+              <label class="search-box"><i data-lucide="search" aria-hidden="true"></i><input id="groupLibrarySearch" type="search" placeholder="ค้นเพลงในคลังกลุ่ม" /></label>
               <div id="groupLibraryBulkToolbar" class="bulk-toolbar" data-bulk-context="groupLibrary" hidden></div>
               <div id="groupLibraryList" class="group-song-list" aria-live="polite"></div>
               <div id="groupLibraryPager" class="song-pagination"></div>
@@ -126,13 +126,13 @@
               <div id="groupSuggestionList" class="group-song-list"></div>
             </details>
             <dialog id="groupSongPickerDialog" class="app-dialog">
-              <div class="dialog-heading"><div><h2 id="groupSongPickerTitle">เพิ่มเพลงในชุดนี้</h2><p id="groupSongPickerWeek" class="hint"></p></div><button type="button" class="icon-button" data-close-dialog="groupSongPickerDialog" aria-label="ปิด">×</button></div>
+              <div class="dialog-heading"><div><h2 id="groupSongPickerTitle">เพิ่มเพลงในชุดนี้</h2><p id="groupSongPickerWeek" class="hint"></p></div><button type="button" class="icon-button" data-close-dialog="groupSongPickerDialog" aria-label="ปิด"><i data-lucide="x" aria-hidden="true"></i></button></div>
               <div class="song-picker-sources" role="tablist" aria-label="เลือกคลังเพลง">
                 <button type="button" role="tab" aria-selected="true" data-picker-source="group">คลังกลุ่ม</button>
                 <button type="button" role="tab" aria-selected="false" data-picker-source="personal">คลังส่วนตัว</button>
               </div>
               <p id="groupSongPickerHelp" class="hint">เลือกเพลงที่แชร์ไว้ในคลังกลุ่ม เพื่อเพิ่มลงชุดนี้</p>
-              <label class="search-box"><span aria-hidden="true">⌕</span><input id="groupSongPickerSearch" type="search" placeholder="ค้นเพลงในคลังกลุ่ม" /></label>
+              <label class="search-box"><i data-lucide="search" aria-hidden="true"></i><input id="groupSongPickerSearch" type="search" placeholder="ค้นเพลงในคลังกลุ่ม" /></label>
               <button id="createSongForGroupSetButton" class="quiet-button create-song-for-set-button" type="button">＋ สร้างเพลงใหม่แล้วเพิ่มลงชุดนี้</button>
               <p id="groupSongPickerEmpty" class="group-empty" hidden></p><div id="groupSongPickerList" class="group-song-list"></div>
             </dialog>
@@ -205,7 +205,7 @@
               <ol id="readerQueue" class="reader-queue-list" aria-label="เพลงทั้งหมดในชุด"></ol>
             </aside>
           <div class="reader-card">
-            <div class="reader-song-heading"><div><p class="eyebrow" id="readerArtist"></p><h1 id="readerTitle"></h1><div class="reader-nav"><button id="readerPrevButton" class="reader-nav-button" aria-label="เพลงก่อนหน้า"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span id="readerSetPosition" class="reader-position"></span><button id="readerNextButton" class="reader-nav-button" aria-label="เพลงถัดไป"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div></div><div class="reader-tools"><label class="key-control"><span id="readerKeyLabel">คีย์แสดงผล</span><select id="readerKeySelect" aria-label="เลือกคีย์แสดงผล"></select></label><button id="readerSourceKeyButton" class="quiet-button" title="กลับไปคีย์ต้นฉบับ">คีย์ต้นฉบับ</button><button id="readerFitButton" class="quiet-button" aria-pressed="false" title="ลดขนาดตัวอักษรและระยะห่าง เพื่อให้เห็นเนื้อหาได้มากขึ้น">จัดรูปแบบ</button><button id="readerColumnsButton" class="quiet-button" aria-pressed="false">สองคอลัมน์</button><label class="spacing-control"><span>ก</span><input id="readerFontSize" type="range" min="14" max="28" value="20" /><span class="large-a">ก</span></label><label class="line-control">บรรทัด <input id="readerLineSpacing" type="range" min="12" max="21" value="17" /></label></div></div>
+            <div class="reader-song-heading"><div><p class="eyebrow" id="readerArtist"></p><h1 id="readerTitle"></h1><div class="reader-nav"><button id="readerPrevButton" class="reader-nav-button" aria-label="เพลงก่อนหน้า"><i data-lucide="chevron-left" aria-hidden="true"></i></button><span id="readerSetPosition" class="reader-position"></span><button id="readerNextButton" class="reader-nav-button" aria-label="เพลงถัดไป"><i data-lucide="chevron-right" aria-hidden="true"></i></button></div></div><div class="reader-tools"><label class="key-control"><span id="readerKeyLabel">คีย์แสดงผล</span><select id="readerKeySelect" aria-label="เลือกคีย์แสดงผล"></select></label><button id="readerSourceKeyButton" class="quiet-button" title="กลับไปคีย์ต้นฉบับ">คีย์ต้นฉบับ</button><button id="readerFitButton" class="quiet-button" aria-pressed="false" title="ลดขนาดตัวอักษรและระยะห่าง เพื่อให้เห็นเนื้อหาได้มากขึ้น">จัดรูปแบบ</button><button id="readerColumnsButton" class="quiet-button" aria-pressed="false">สองคอลัมน์</button><label class="spacing-control"><span>ก</span><input id="readerFontSize" type="range" min="14" max="28" value="20" /><span class="large-a">ก</span></label><label class="line-control">บรรทัด <input id="readerLineSpacing" type="range" min="12" max="21" value="17" /></label></div></div>
             <p id="readerKeyScopeHint" class="reader-key-scope-hint" role="status"></p>
             <p id="readerSourceKeyWarning" class="key-warning" role="status" hidden>คีย์ต้นฉบับยังไม่ยืนยัน · หากเปลี่ยนคีย์แล้วคอร์ดเพี้ยน ให้ผู้แก้ไขตรวจคีย์ในคลังเพลงกลุ่ม</p>
             <div id="readerChords" class="reader-chords"></div>
@@ -217,12 +217,12 @@
       <div id="requestLoading" class="request-loading" role="status" aria-live="polite" aria-atomic="true" hidden><span class="request-spinner" aria-hidden="true"></span><span id="requestLoadingText">กำลังโหลดข้อมูล…</span></div>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
       <dialog id="accountDialog" class="app-dialog account-dialog" aria-labelledby="accountDialogHeading" aria-describedby="accountDialogDescription">
-        <div class="account-dialog-top"><div class="brand account-dialog-brand"><span class="brand-mark" aria-hidden="true">♪</span><span>Worship<span class="brand-light">Chord</span></span></div><button type="button" class="icon-button" data-close-dialog="accountDialog" aria-label="ปิด">×</button></div>
+        <div class="account-dialog-top"><div class="brand account-dialog-brand"><span class="brand-mark" aria-hidden="true">♪</span><span>Worship<span class="brand-light">Chord</span></span></div><button type="button" class="icon-button" data-close-dialog="accountDialog" aria-label="ปิด"><i data-lucide="x" aria-hidden="true"></i></button></div>
         <div class="account-dialog-copy"><p id="accountDialogEyebrow" class="account-eyebrow">ยินดีต้อนรับกลับ</p><h2 id="accountDialogHeading">เข้าสู่ระบบ</h2><p id="accountDialogDescription" class="dialog-lead">เข้าสู่ระบบเพื่อเปิดคลังเพลงและชุดเพลงของคุณ</p></div>
         <form id="accountForm" class="dialog-form">
           <label id="displayNameField" class="field-label" hidden>ชื่อที่แสดง<input id="accountDisplayName" autocomplete="name" /></label>
           <label class="field-label">อีเมล<input id="accountEmail" type="email" autocomplete="email" placeholder="name@example.com" required /></label>
-          <div class="field-label password-field-label"><label for="accountPassword">รหัสผ่าน</label><div class="password-input-wrap"><input id="accountPassword" type="password" autocomplete="current-password" minlength="8" placeholder="อย่างน้อย 8 ตัวอักษร" required /><button type="button" class="password-visibility-toggle" data-password-toggle="accountPassword" aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.4 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.7c.5-.1.9-.2 1.4-.2 6.1 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3.1 3.9M6.2 6.2A17 17 0 0 0 2.5 12S5.9 18.5 12 18.5c1 0 2-.2 2.8-.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></div><span class="hint">อย่างน้อย 8 ตัวอักษร</span></div>
+          <div class="field-label password-field-label"><label for="accountPassword">รหัสผ่าน</label><div class="password-input-wrap"><input id="accountPassword" type="password" autocomplete="current-password" minlength="8" placeholder="อย่างน้อย 8 ตัวอักษร" required /><button type="button" class="password-visibility-toggle" data-password-toggle="accountPassword" aria-label="แสดงรหัสผ่าน" aria-pressed="false"><i data-lucide="eye" class="eye-open" aria-hidden="true"></i><i data-lucide="eye-off" class="eye-closed" aria-hidden="true"></i></button></div><span class="hint">อย่างน้อย 8 ตัวอักษร</span></div>
           <p id="accountError" class="dialog-error" role="alert" hidden></p>
           <button id="accountSubmitButton" class="primary-button" type="submit">เข้าสู่ระบบ</button>
           <div class="account-form-links"><span class="account-mode-prompt"><span id="accountModePrompt">ยังไม่มีบัญชี?</span><button id="accountModeButton" class="text-button" type="button">สมัครสมาชิก</button></span><button id="forgotPasswordButton" class="text-button" type="button">ลืมรหัสผ่าน?</button></div>
@@ -230,7 +230,7 @@
         <div id="signedInPanel" class="signed-in-panel" hidden><p id="signedInLabel"></p><p>ข้อมูลกลุ่มและเพลงที่แชร์จะอัปเดตขณะเปิดเว็บ</p><p id="accountPublicId" class="public-id-box"></p><button id="copyPublicIdButton" type="button" class="quiet-button">คัดลอก ID</button><button id="generateRecoveryCodeButton" type="button" class="quiet-button">สร้างรหัสกู้บัญชี</button><button id="logoutButton" type="button" class="quiet-button">ออกจากระบบ</button></div>
       </dialog>
       <dialog id="editServiceDateDialog" class="app-dialog">
-        <div class="dialog-heading"><div><h2>เปลี่ยนวันเล่น</h2><p id="editServiceDateWeek" class="hint"></p></div><button type="button" class="icon-button" data-close-dialog="editServiceDateDialog" aria-label="ปิด">×</button></div>
+        <div class="dialog-heading"><div><h2>เปลี่ยนวันเล่น</h2><p id="editServiceDateWeek" class="hint"></p></div><button type="button" class="icon-button" data-close-dialog="editServiceDateDialog" aria-label="ปิด"><i data-lucide="x" aria-hidden="true"></i></button></div>
         <form id="editServiceDateForm" class="dialog-form"><label class="field-label">วันที่เล่น<input id="editServiceDateInput" type="date" required /></label><label class="field-label">ชื่อชุด<input id="editServiceNameInput" maxlength="80" /></label><p id="editServiceDateError" class="dialog-error" hidden></p><div class="dialog-actions"><button type="button" class="quiet-button" data-close-dialog="editServiceDateDialog">ยกเลิก</button><button type="submit" class="primary-button">บันทึกชุด</button></div></form>
       </dialog>
       <dialog id="recoveryCodeDialog" class="app-dialog">
@@ -240,24 +240,24 @@
         <div class="dialog-actions"><button id="copyRecoveryCodeButton" class="quiet-button" type="button">คัดลอกรหัส</button><button id="recoveryCodeDoneButton" class="primary-button" type="button">บันทึกแล้ว</button></div>
       </dialog>
       <dialog id="resetPasswordDialog" class="app-dialog account-dialog password-reset-dialog" aria-labelledby="resetPasswordHeading" aria-describedby="resetPasswordDescription">
-        <div class="account-dialog-top"><div class="brand account-dialog-brand"><span class="brand-mark" aria-hidden="true">♪</span><span>Worship<span class="brand-light">Chord</span></span></div><button type="button" class="icon-button" data-close-dialog="resetPasswordDialog" aria-label="ปิด">×</button></div>
+        <div class="account-dialog-top"><div class="brand account-dialog-brand"><span class="brand-mark" aria-hidden="true">♪</span><span>Worship<span class="brand-light">Chord</span></span></div><button type="button" class="icon-button" data-close-dialog="resetPasswordDialog" aria-label="ปิด"><i data-lucide="x" aria-hidden="true"></i></button></div>
         <div class="account-dialog-copy"><p class="account-eyebrow">กู้คืนบัญชี</p><h2 id="resetPasswordHeading">ตั้งรหัสผ่านใหม่</h2><p id="resetPasswordDescription" class="dialog-lead">ใช้ Recovery code ที่บันทึกไว้ตอนสมัคร ระบบจะไม่ส่งอีเมลรีเซ็ต</p></div>
         <form id="resetPasswordForm" class="dialog-form">
           <label class="field-label">อีเมลบัญชี<input id="resetEmail" type="email" autocomplete="username" placeholder="name@example.com" required /></label>
           <label class="field-label">Recovery code<input id="resetRecoveryCode" autocomplete="off" required /><span class="hint">ใส่รหัสกู้บัญชีที่บันทึกไว้ตอนสมัคร</span></label>
-          <div class="field-label password-field-label"><label for="resetNewPassword">รหัสผ่านใหม่</label><div class="password-input-wrap"><input id="resetNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="อย่างน้อย 8 ตัวอักษร" required /><button type="button" class="password-visibility-toggle" data-password-toggle="resetNewPassword" aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.4 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 5.7c.5-.1.9-.2 1.4-.2 6.1 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3.1 3.9M6.2 6.2A17 17 0 0 0 2.5 12S5.9 18.5 12 18.5c1 0 2-.2 2.8-.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></div><span class="hint">อย่างน้อย 8 ตัวอักษร</span></div>
+          <div class="field-label password-field-label"><label for="resetNewPassword">รหัสผ่านใหม่</label><div class="password-input-wrap"><input id="resetNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="อย่างน้อย 8 ตัวอักษร" required /><button type="button" class="password-visibility-toggle" data-password-toggle="resetNewPassword" aria-label="แสดงรหัสผ่าน" aria-pressed="false"><i data-lucide="eye" class="eye-open" aria-hidden="true"></i><i data-lucide="eye-off" class="eye-closed" aria-hidden="true"></i></button></div><span class="hint">อย่างน้อย 8 ตัวอักษร</span></div>
           <p id="resetPasswordError" class="dialog-error" role="alert" hidden></p>
           <button class="primary-button" type="submit">เปลี่ยนรหัสผ่าน</button>
           <button class="text-button reset-back-button" type="button" data-close-dialog="resetPasswordDialog">กลับไปเข้าสู่ระบบ</button>
         </form>
       </dialog>
       <dialog id="inboxDialog" class="app-dialog">
-        <div class="dialog-heading"><h2>กล่องแจ้งเตือน</h2><button type="button" class="icon-button" data-close-dialog="inboxDialog" aria-label="ปิด">×</button></div>
+        <div class="dialog-heading"><h2>กล่องแจ้งเตือน</h2><button type="button" class="icon-button" data-close-dialog="inboxDialog" aria-label="ปิด"><i data-lucide="x" aria-hidden="true"></i></button></div>
         <div id="notificationList" class="notification-list"></div>
         <p id="notificationEmpty" class="group-empty" hidden>ยังไม่มีการแจ้งเตือน</p>
       </dialog>
       <dialog id="inviteDialog" class="app-dialog">
-        <div class="dialog-heading"><h2>เชิญเข้ากลุ่ม</h2><button type="button" class="icon-button" data-close-dialog="inviteDialog" aria-label="ปิด">×</button></div>
+        <div class="dialog-heading"><h2>เชิญเข้ากลุ่ม</h2><button type="button" class="icon-button" data-close-dialog="inviteDialog" aria-label="ปิด"><i data-lucide="x" aria-hidden="true"></i></button></div>
         <form id="inviteForm" class="dialog-form">
           <label class="field-label">ค้นหาด้วยชื่อหรือ ID<input id="inviteSearch" autocomplete="off" placeholder="เช่น มานะ หรือ WC-12AB34" required /></label>
           <input id="invitePublicId" type="hidden" />
@@ -270,8 +270,8 @@
         </form>
       </dialog>
       <dialog id="groupMembersDialog" class="app-dialog group-members-dialog">
-        <div class="dialog-heading"><div><h2>สมาชิกกลุ่ม</h2><p id="memberDialogSubtitle" class="hint"></p></div><button type="button" class="icon-button" data-close-dialog="groupMembersDialog" aria-label="ปิด">×</button></div>
-        <div class="member-directory-tools"><label class="search-box"><span aria-hidden="true">⌕</span><input id="memberSearchInput" type="search" placeholder="ค้นหาชื่อสมาชิก" /></label><select id="memberRoleFilter" aria-label="กรองตามสิทธิ์"><option value="">ทุกสิทธิ์</option><option value="owner">เจ้าของกลุ่ม</option><option value="editor">แก้ไขเพลง</option><option value="viewer">ดูเพลง</option></select></div>
+        <div class="dialog-heading"><div><h2>สมาชิกกลุ่ม</h2><p id="memberDialogSubtitle" class="hint"></p></div><button type="button" class="icon-button" data-close-dialog="groupMembersDialog" aria-label="ปิด"><i data-lucide="x" aria-hidden="true"></i></button></div>
+        <div class="member-directory-tools"><label class="search-box"><i data-lucide="search" aria-hidden="true"></i><input id="memberSearchInput" type="search" placeholder="ค้นหาชื่อสมาชิก" /></label><select id="memberRoleFilter" aria-label="กรองตามสิทธิ์"><option value="">ทุกสิทธิ์</option><option value="owner">เจ้าของกลุ่ม</option><option value="editor">แก้ไขเพลง</option><option value="viewer">ดูเพลง</option></select></div>
         <div id="groupMemberList" class="group-member-list member-directory-list" aria-live="polite"></div>
         <p id="memberDirectoryEmpty" class="group-empty" hidden>ไม่พบสมาชิกที่ตรงกัน</p>
         <div class="member-pagination"><span id="memberPageSummary"></span><div><button type="button" class="quiet-button" id="memberPrevPage">ก่อนหน้า</button><button type="button" class="quiet-button" id="memberNextPage">ถัดไป</button></div></div>
@@ -286,18 +286,18 @@
         </div>
       </dialog>
       <dialog id="fileTransferDialog" class="app-dialog file-transfer-dialog">
-        <div class="dialog-heading"><div><h2>จัดการไฟล์เพลง</h2><p class="hint">เลือกว่าจะส่งออกเพลงจากที่ไหน หรือนำไฟล์เข้าไปเก็บที่ใด</p></div><button type="button" class="icon-button" data-close-dialog="fileTransferDialog" aria-label="ปิด">×</button></div>
+        <div class="dialog-heading"><div><h2>จัดการไฟล์เพลง</h2><p class="hint">เลือกว่าจะส่งออกเพลงจากที่ไหน หรือนำไฟล์เข้าไปเก็บที่ใด</p></div><button type="button" class="icon-button" data-close-dialog="fileTransferDialog" aria-label="ปิด"><i data-lucide="x" aria-hidden="true"></i></button></div>
         <section class="file-transfer-section"><h3>ส่งออกไฟล์</h3><p>ดาวน์โหลดเป็น JSON UTF-8 ซึ่งเก็บภาษาไทยและคอร์ดไว้</p><button id="exportPersonalButton" type="button" class="quiet-button">ส่งออกคลังส่วนตัว + เพลงวันนี้</button><label class="field-label">กลุ่ม<select id="exportGroupSelect"></select></label><button id="exportGroupButton" type="button" class="quiet-button">ส่งออกคลังเพลงกลุ่ม</button></section>
         <section class="file-transfer-section"><h3>นำเข้าไฟล์</h3><label class="field-label">นำเข้าไปที่<select id="importTargetSelect"><option value="personal">คลังส่วนตัว</option><option value="today">เพลงวันนี้</option><option value="group">คลังเพลงกลุ่ม</option></select></label><label id="importGroupField" class="field-label" hidden>กลุ่มปลายทาง<select id="importGroupSelect"></select></label><p id="importTargetHelp" class="hint">เพลงใหม่จะเพิ่มในคลังส่วนตัว ส่วนเพลงซ้ำจะข้ามโดยเก็บฉบับเดิมไว้</p><button id="chooseImportFileButton" type="button" class="primary-button">เลือกไฟล์เพลง</button></section>
       </dialog>
       <dialog id="importPreviewDialog" class="app-dialog">
-        <div class="dialog-heading"><h2>ตรวจไฟล์ก่อนนำเข้า</h2><button type="button" class="icon-button" data-close-dialog="importPreviewDialog" aria-label="ปิด">×</button></div>
+        <div class="dialog-heading"><h2>ตรวจไฟล์ก่อนนำเข้า</h2><button type="button" class="icon-button" data-close-dialog="importPreviewDialog" aria-label="ปิด"><i data-lucide="x" aria-hidden="true"></i></button></div>
         <p id="importPreviewSummary" class="sync-conflict-summary"></p>
         <p id="importPreviewHelp" class="hint"></p>
         <div class="dialog-actions"><button type="button" class="quiet-button" data-close-dialog="importPreviewDialog">ยกเลิก</button><button type="button" class="primary-button" id="confirmImportButton">นำเข้าเพลง</button></div>
       </dialog>
       <dialog id="groupSettingsDialog" class="app-dialog">
-        <div class="dialog-heading"><div><h2 id="groupSettingsTitle">ตั้งค่ากลุ่ม</h2><p id="groupSettingsHelp" class="hint"></p></div><button type="button" class="icon-button" data-close-dialog="groupSettingsDialog" aria-label="ปิด">×</button></div>
+        <div class="dialog-heading"><div><h2 id="groupSettingsTitle">ตั้งค่ากลุ่ม</h2><p id="groupSettingsHelp" class="hint"></p></div><button type="button" class="icon-button" data-close-dialog="groupSettingsDialog" aria-label="ปิด"><i data-lucide="x" aria-hidden="true"></i></button></div>
         <form id="groupNameForm" class="dialog-form">
           <label class="field-label">ชื่อกลุ่ม<input id="groupNameInput" maxlength="80" minlength="2" required /></label>
           <p id="groupSettingsError" class="dialog-error" hidden></p>
@@ -312,11 +312,12 @@
         <div class="group-danger-zone"><strong>ลบกลุ่ม</strong><p>ลบกลุ่มและเพลงที่แชร์ไว้ สมาชิกจะไม่เห็นกลุ่มนี้อีก การลบย้อนกลับไม่ได้</p><button id="deleteGroupButton" class="danger-button" type="button">ลบกลุ่มนี้</button></div>
       </dialog>
       <dialog id="confirmDialog" class="app-dialog confirm-dialog">
-        <div class="dialog-heading"><h2 id="confirmTitle"></h2><button type="button" class="icon-button" data-close-dialog="confirmDialog" aria-label="ปิด">×</button></div>
+        <div class="dialog-heading"><h2 id="confirmTitle"></h2><button type="button" class="icon-button" data-close-dialog="confirmDialog" aria-label="ปิด"><i data-lucide="x" aria-hidden="true"></i></button></div>
         <p id="confirmMessage" class="confirm-message"></p>
         <div class="dialog-actions"><button id="confirmCancelButton" type="button" class="quiet-button">ยกเลิก</button><button id="confirmAcceptButton" type="button" class="primary-button">ยืนยัน</button></div>
       </dialog>
     </div>
-    <script src="/app.js?v=illustrated-empty-states-1" defer></script>
+    <script src="/vendor/lucide.min.js" defer></script>
+    <script src="/app.js?v=lucide-system-1" defer></script>
   </body>
 </html>

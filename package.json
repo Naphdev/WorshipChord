@@ -12,6 +12,7 @@
     "build:vercel": "node scripts/build-vercel.js"
   },
   "dependencies": {
+    "lucide": "^1.87.0",
     "mongodb": "^6.0.0",
     "ws": "^8.0.0"
   },

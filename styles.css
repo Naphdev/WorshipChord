@@ -455,3 +455,5 @@ input,select,textarea{max-width:100%}
   .account-dialog{width:calc(100vw - 20px);padding:16px}
   .app-dialog{max-height:calc(100dvh - 20px);padding:14px}
 }
+
+.ui-icon,.brand-mark [data-lucide],button [data-lucide]{width:18px;height:18px;stroke-width:1.8;flex:none;vertical-align:middle}.brand-mark [data-lucide]{width:21px;height:21px}.search-box [data-lucide]{width:18px;height:18px;flex:none}.icon-button [data-lucide]{width:19px;height:19px}

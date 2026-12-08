@@ -1467,7 +1467,7 @@ function renderGroupSongs() {
   $('groupSongList').innerHTML = pageItems(activeSetSongs, 'group', 'groupSongsPager').map(({ song, index }) => `<article class="group-song-row" data-id="${escapeHtml(song.id)}" draggable="true" aria-grabbed="false">
     ${canEdit ? `<input class="bulk-song-checkbox" type="checkbox" data-bulk-select="groupSet" value="${escapeHtml(song.id)}" aria-label="เลือกเพลง ${escapeHtml(song.title || 'เพลงไม่มีชื่อ')} ในชุด" ${bulkSelection.groupSet.has(song.id) ? 'checked' : ''} />` : ''}<span class="today-order">${String(index + 1).padStart(2, '0')}</span>
     <button class="group-song-open" data-open-group="${escapeHtml(song.id)}"><strong>${escapeHtml(song.title || 'เพลงไม่มีชื่อ')}</strong><small>${escapeHtml(song.artist || 'ไม่ระบุศิลปิน')} · คีย์ ${escapeHtml(song.displayKey || song.key || 'C')}${song.sourceKeyConfirmed === true ? '' : ' · คีย์ต้นฉบับรอตรวจ'}</small></button>
-    <div class="group-song-actions">${canCopy ? `<button class="group-song-copy" data-group-action="copy" data-id="${escapeHtml(song.id)}" aria-label="คัดลอกเพลงไปเพลงของฉัน" title="คัดลอกเป็นเพลงส่วนตัว ไม่กระทบต้นฉบับ">＋ คัดลอก</button>` : ''}${canEdit ? `<button data-group-action="up" data-id="${escapeHtml(song.id)}" aria-label="เลื่อนเพลงกลุ่มขึ้น">↑</button><button data-group-action="down" data-id="${escapeHtml(song.id)}" aria-label="เลื่อนเพลงกลุ่มลง">↓</button><button data-group-action="edit" data-id="${escapeHtml(song.id)}">แก้ไข</button><button data-group-action="remove" data-id="${escapeHtml(song.id)}" aria-label="นำเพลงออกจากกลุ่ม">เอาออก</button>` : ''}</div>
+    <div class="group-song-actions">${canCopy ? `<button class="group-song-copy" data-group-action="copy" data-id="${escapeHtml(song.id)}" aria-label="คัดลอกเพลงไปเพลงของฉัน" title="คัดลอกเป็นเพลงส่วนตัว ไม่กระทบต้นฉบับ">＋ คัดลอก</button>` : ''}${canEdit ? `<button data-group-action="up" data-id="${escapeHtml(song.id)}" aria-label="เลื่อนเพลงกลุ่มขึ้น"><i data-lucide="arrow-up" aria-hidden="true"></i></button><button data-group-action="down" data-id="${escapeHtml(song.id)}" aria-label="เลื่อนเพลงกลุ่มลง"><i data-lucide="arrow-down" aria-hidden="true"></i></button><button data-group-action="edit" data-id="${escapeHtml(song.id)}">แก้ไข</button><button data-group-action="remove" data-id="${escapeHtml(song.id)}" aria-label="นำเพลงออกจากกลุ่ม">เอาออก</button>` : ''}</div>
   </article>`).join('');
   animateMotionRows($('groupSongList'), motionBefore);
   const canSuggest = Boolean(activeGroup && activeGroupRole() && !offlineMode && !canEditActiveGroup());
@@ -2632,7 +2632,7 @@ function renderSongRows() {
       <span class="song-index"><input class="bulk-song-checkbox" type="checkbox" data-bulk-select="personal" value="${escapeHtml(song.id)}" aria-label="เลือกเพลง ${escapeHtml(song.title || 'เพลงไม่มีชื่อ')} ในคลังส่วนตัว" ${bulkSelection.personal.has(song.id) ? 'checked' : ''} />${String(index + 1).padStart(2, '0')}</span>
       <div class="song-main" data-open="${song.id}" tabindex="0" role="button" aria-label="เปิดเพลง ${escapeHtml(song.title)}"><strong>${escapeHtml(song.title || 'เพลงไม่มีชื่อ')}</strong><small>${escapeHtml(song.artist || 'ยังไม่ระบุศิลปิน')}</small></div>
       <span class="song-key">${escapeHtml(song.key || 'C')}</span>
-      <div class="row-actions"><button data-action="today" data-id="${song.id}" title="${inToday ? 'อยู่ในเพลงวันนี้แล้ว' : 'เพิ่มเข้าเพลงวันนี้'}" aria-label="${inToday ? 'อยู่ในเพลงวันนี้แล้ว' : 'เพิ่มเข้าเพลงวันนี้'}" ${inToday ? 'disabled' : ''}>${inToday ? '✓' : '+ วันนี้'}</button>${shareButton.replaceAll('data-action="shareGroup"', `data-action="shareGroup" data-id="${song.id}"`)}${suggestionButton.replaceAll('data-action="suggestGroup"', `data-action="suggestGroup" data-id="${song.id}"`)}<button data-action="up" data-id="${song.id}" title="เลื่อนขึ้น" aria-label="เลื่อนเพลงขึ้น">↑</button><button data-action="down" data-id="${song.id}" title="เลื่อนลง" aria-label="เลื่อนเพลงลง">↓</button><button data-action="edit" data-id="${song.id}" title="แก้ไข" aria-label="แก้ไขเพลง">✎</button><button data-action="delete" data-id="${song.id}" title="ลบ" aria-label="ลบเพลง">×</button></div>
+      <div class="row-actions"><button data-action="today" data-id="${song.id}" title="${inToday ? 'อยู่ในเพลงวันนี้แล้ว' : 'เพิ่มเข้าเพลงวันนี้'}" aria-label="${inToday ? 'อยู่ในเพลงวันนี้แล้ว' : 'เพิ่มเข้าเพลงวันนี้'}" ${inToday ? 'disabled' : ''}>${inToday ? '✓' : '+ วันนี้'}</button>${shareButton.replaceAll('data-action="shareGroup"', `data-action="shareGroup" data-id="${song.id}"`)}${suggestionButton.replaceAll('data-action="suggestGroup"', `data-action="suggestGroup" data-id="${song.id}"`)}<button data-action="up" data-id="${song.id}" title="เลื่อนขึ้น" aria-label="เลื่อนเพลงขึ้น"><i data-lucide="arrow-up" aria-hidden="true"></i></button><button data-action="down" data-id="${song.id}" title="เลื่อนลง" aria-label="เลื่อนเพลงลง"><i data-lucide="arrow-down" aria-hidden="true"></i></button><button data-action="edit" data-id="${song.id}" title="แก้ไข" aria-label="แก้ไขเพลง"><i data-lucide="pencil" aria-hidden="true"></i></button><button data-action="delete" data-id="${song.id}" title="ลบ" aria-label="ลบเพลง"><i data-lucide="x" aria-hidden="true"></i></button></div>
     </article>`;
   }).join('');
   animateMotionRows($('songList'), motionBefore);
@@ -2793,7 +2793,7 @@ function renderTodaySongs() {
     <span class="today-drag-handle" aria-hidden="true">⠿</span>
     <input class="bulk-song-checkbox" type="checkbox" data-bulk-select="today" value="${escapeHtml(song.id)}" aria-label="เลือกเพลง ${escapeHtml(song.title || 'เพลงไม่มีชื่อ')}" ${bulkSelection.today.has(song.id) ? 'checked' : ''} />
     <button class="today-song-open" data-open-today="${song.id}" aria-label="เปิด ${escapeHtml(song.title || 'เพลงไม่มีชื่อ')} คอร์ด ${escapeHtml(song.key || 'C')}"><span class="today-order">${String(index + 1).padStart(2, '0')}</span><span class="today-song-copy"><strong>${escapeHtml(song.title || 'เพลงไม่มีชื่อ')}</strong><small>${escapeHtml(song.artist || 'ยังไม่ระบุศิลปิน')}</small></span><span class="song-key">${escapeHtml(song.key || 'C')}</span></button>
-    <div class="today-row-actions"><button data-action="todayUp" data-id="${song.id}" aria-label="เลื่อนขึ้น" title="เลื่อนขึ้น">↑</button><button data-action="todayDown" data-id="${song.id}" aria-label="เลื่อนลง" title="เลื่อนลง">↓</button><button data-action="todayRemove" data-id="${song.id}" aria-label="เอาออกจากเพลงวันนี้" title="เอาออก">×</button></div>
+    <div class="today-row-actions"><button data-action="todayUp" data-id="${song.id}" aria-label="เลื่อนขึ้น" title="เลื่อนขึ้น"><i data-lucide="arrow-up" aria-hidden="true"></i></button><button data-action="todayDown" data-id="${song.id}" aria-label="เลื่อนลง" title="เลื่อนลง"><i data-lucide="arrow-down" aria-hidden="true"></i></button><button data-action="todayRemove" data-id="${song.id}" aria-label="เอาออกจากเพลงวันนี้" title="เอาออก"><i data-lucide="x" aria-hidden="true"></i></button></div>
   </article>`).join('');
   animateMotionRows($('todaySongList'), motionBefore);
   renderAllBulkToolbars();
@@ -4243,3 +4243,11 @@ async function init() {
 }
 
 init();
+
+// Render Lucide icons in static and dynamically generated UI.
+if (window.lucide?.createIcons) {
+  const renderLucideIcons = (root = document) => window.lucide.createIcons({ root });
+  renderLucideIcons();
+  new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((node) => { if (node.nodeType === 1) renderLucideIcons(node); }))).observe(document.body, { childList: true, subtree: true });
+}
+

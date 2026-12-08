@@ -17,5 +17,7 @@ await mkdir(illustrationsOutput, { recursive: true });
 for (const file of illustrations) {
   await copyFile(new URL('../illustrations/' + file, import.meta.url), new URL(file, illustrationsOutput));
 }
+await mkdir(new URL('vendor/', output), { recursive: true });
+await copyFile(new URL('../vendor/lucide.min.js', import.meta.url), new URL('vendor/lucide.min.js', output));
 await writeFile(new URL('runtime-config.js', output), config, 'utf8');
 console.log('Generated Vercel runtime config for ' + backendUrl);
